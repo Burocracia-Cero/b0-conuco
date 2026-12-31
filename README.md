@@ -71,7 +71,7 @@ Type `/` to see them all. `/ask-matt` tells you which one fits.
 | [ponytail](https://github.com/DietrichGebert/ponytail) | The smallest change that is complete |
 | [humanizer](https://github.com/blader/humanizer) | Prose that does not sound like a machine |
 
-**Do you have them already?** Yours win: Conuco uses your copy of each skill and your own commands. Nothing is written to your skills folder. The model sees the descriptions of 11 of Matt's skills in every session, as he set them; the others wait until they are called.
+**Do you have them already?** Yours win: Conuco uses your copy of each skill and your own commands. Nothing is written to your skills folder. If you do not have them, the descriptions of 11 of Matt's skills are added to every session, as he set them: about 540 tokens. The others wait until they are called.
 
 ## Commands
 
