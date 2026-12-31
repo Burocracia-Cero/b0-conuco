@@ -1,0 +1,11 @@
+{
+  "name": "b0-conuco",
+  "version": "0.1.0",
+  "description": "A harness for coding agents: hand over a goal, get back a branch that is proved. For OpenCode.",
+  "type": "module",
+  "exports": { ".": "./plugin/opencode/index.js" },
+  "files": ["plugin"],
+  "scripts": { "test": "node --test test/*.test.js" },
+  "repository": "github:Burocracia-Cero/b0-conuco",
+  "license": "MIT"
+}

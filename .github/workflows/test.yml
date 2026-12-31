@@ -1,0 +1,16 @@
+name: test
+on: { push: { branches: [main] }, pull_request: {} }
+permissions: { contents: read }
+jobs:
+  test:
+    strategy: { fail-fast: false, matrix: { os: [ubuntu-latest, macos-latest] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --global @opencode/cli@2.6.7
+      - run: opencode --version # without it the tests with the real Host are skipped
+      - run: npm test
+      - run: bash test/install.sh
