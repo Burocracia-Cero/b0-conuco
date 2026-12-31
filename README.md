@@ -71,7 +71,7 @@ Type `/` to see them all. `/ask-matt` tells you which one fits.
 | [ponytail](https://github.com/DietrichGebert/ponytail) | The smallest change that is complete |
 | [humanizer](https://github.com/blader/humanizer) | Prose that does not sound like a machine |
 
-**Do you have them already?** Yours win: Conuco uses your copy of each skill and your own commands. Nothing is written to your skills folder. The model sees the descriptions of 11 of Matt's skills in every session, as he set them; the others wait until they are called.
+**Do you have them already?** Yours win: Conuco uses your copy of each skill and your own commands. Nothing is written to your skills folder. If you do not have them, the descriptions of 11 of Matt's skills are added to every session, as he set them: about 540 tokens. The others wait until they are called.
 
 ## Commands
 
@@ -146,6 +146,6 @@ A queue of tickets that runs at night in a sandbox, merging low-risk work by its
 
 `npm test` runs the real OpenCode with a scripted model, in about a minute. `bash test/install.sh` installs, uses and removes it in an empty home. Neither costs anything. Terms are in [GLOSSARY.md](GLOSSARY.md).
 
-`node scripts/vendor.mjs` brings the skills of other authors again, at the commit in `plugin/vendor/sources.json`.
+`node scripts/vendor.mjs` brings the skills of other authors again, at the commit in `plugin/vendor/sources.json`. With `--check` it changes nothing and lists the newer commits of each source that touch the skills we copy.
 
 Ideas and text come from Matt Pocock's skills, pstack, ponytail, humanizer, super-board, oh-my-claudecode and others: see [CREDITS.md](plugin/CREDITS.md). MIT license.
