@@ -10,7 +10,7 @@ jobs:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with: { node-version: 22 }
-      - run: npm install --global @opencode/cli@2.6.7
-      - run: opencode --version # without it the tests with the real Host are skipped
+      - run: npm install --global @opencode/cli@2.6.7 @anthropic-ai/claude-code@2.1.358
+      - run: opencode --version && claude --version # without them the tests with the real Hosts are skipped
       - run: npm test
       - run: bash test/install.sh

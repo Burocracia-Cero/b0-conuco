@@ -1,0 +1,6 @@
+{
+  "name": "b0-conuco",
+  "description": "Conuco: one Quality Bar for every change made with an agent.",
+  "owner": { "name": "Burocracia Cero" },
+  "plugins": [{ "name": "conuco", "source": "./", "description": "The Quality Bar of Conuco, for Claude Code." }]
+}

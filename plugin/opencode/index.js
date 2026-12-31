@@ -5,14 +5,16 @@
 //   /catch-up                   what changed and what waits for the user
 //   /grilling, /to-spec, ...    each skill by itself, as its author wrote it
 //   tool ralph_start            what the model calls once the checks are written
+//   the Quality Bar (../bar.js)  in every session: files changed, so the repo's `check` runs before the turn ends
 // plus the skills in ../skills, those of other authors in ../vendor, and the agents in ../agents: architect and conuco-<role>.
 // Options: a model for each role, { worker, reviewer, scout, architect, critic, security, tester }, and the
 // same with "-hard" for the difficult cases, as "provider/model" or "provider/model#variant".
-import { execFileSync, spawn } from "node:child_process"
+import { execFileSync } from "node:child_process"
 import crypto from "node:crypto"
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
+import { begin, publish, run, stop } from "../bar.js"
 import { ralph, preflight, ProviderError, LIMITS } from "../ralph.js"
 
 const STATE = path.join(process.env.XDG_STATE_HOME || path.join(os.homedir(), ".local/state"), "conuco/ralph")
@@ -73,20 +75,6 @@ const namesFolder = (command, root) => command.includes(root) || (command.match(
 /** Git refuses to push to a server, however the command is written. Pushing to a folder on this computer still works, because tests do it. */
 const NO_PUSH = [["", "conuco-refuses-to-push:"], ["/", "/"], ["./", "./"], ["../", "../"], ["file://", "file://"]]
 
-/** Runs a command and everything it started, then ends all of it. `hold.kill` stops it early. */
-function run(command, cwd, ms = 600_000, hold = {}) {
-  return new Promise((res) => {
-    const p = spawn("bash", ["-c", command], { cwd, detached: true, stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, CI: "1" } })
-    let out = "", late = false; const add = (d) => { out = (out + d).slice(-200_000) }
-    const kill = () => { try { process.kill(-p.pid, "SIGKILL") } catch {} }
-    hold.kill = kill
-    const t = setTimeout(() => { late = true; add(`\n(stopped after ${ms / 1000} s)`); kill() }, ms)
-    p.stdout.on("data", add); p.stderr.on("data", add)
-    p.on("error", (e) => { clearTimeout(t); res({ code: 127, out: String(e) }) })
-    p.on("exit", (code) => { clearTimeout(t); setTimeout(() => { kill(); res({ code: code ?? 137, out, late }) }, 50) })
-  })
-}
-
 /** Runs a check and puts the files back: what a check writes is not part of the work. */
 const checker = (dir, exec) => async (x) => {
   const g = inside(dir); adopt(path.join(dir, "repo"), g); g("add", "-A"); const tree = g("write-tree")
@@ -131,7 +119,9 @@ export default {
       // A difficult case, marked by the caller, gets the stronger model or effort that the user set for that role.
       const hard = e.tool === "subagent" && !e.input?.model && !e.input?.sessionID && /^\s*\[hard\]/i.test(e.input?.prompt ?? "") && ctx.options[`${byID.get(e.input.agent)?.role}-hard`]
       if (hard) e.input = { ...e.input, model: hard }
-      const wt = shared.sessions.get(e.sessionID); if (!wt) return
+      const wt = shared.sessions.get(e.sessionID)
+      if (!wt && e.tool === "shell") { const why = publish(e.sessionID, e.input?.command ?? "", e.input?.workdir ? path.resolve(ctx.location.directory, e.input.workdir) : ctx.location.directory); if (why) throw new Error(why) }
+      if (!wt) return
       if (e.tool === "shell") e.input = { ...e.input, background: false, timeout: 600_000 }
       if (!EDITORS.has(e.tool)) return
       // OpenCode compares the text of a path, so a link inside the copy could lead out of it.
@@ -144,6 +134,30 @@ export default {
       e.env.GIT_CONFIG_COUNT = String(NO_PUSH.length)
       NO_PUSH.forEach(([from, to], i) => { e.env[`GIT_CONFIG_KEY_${i}`] = `url.${to}.pushInsteadOf`; e.env[`GIT_CONFIG_VALUE_${i}`] = from })
     })
+
+    // The Quality Bar. A loop runs its own checks, and what a helper changes is checked with the session that called it.
+    const checks = new Map(), child = new Map()
+    const applies = async (id) => {
+      if (shared.sessions.has(id)) return false
+      if (!child.has(id)) child.set(id, !!(await ctx.session.get({ sessionID: id })).parentID)
+      return !child.get(id)
+    }
+    await ctx.session.hook("experimental.step", async (e) => { if (e.first && await applies(e.sessionID)) begin(e.sessionID, ctx.location.directory) })
+    await ctx.session.hook("experimental.idle", async (e) => {
+      if (e.background.some((b) => b.kind === "subagent") || !(await applies(e.sessionID))) return
+      const last = (await ctx.session.context({ sessionID: e.sessionID })).findLast((m) => m.type === "assistant"), hold = {}
+      checks.set(e.sessionID, hold)
+      let r; try { r = await stop(e.sessionID, (last?.content ?? []).filter((x) => x.type === "text").map((x) => x.text).join("\n"), hold) }
+      catch (x) { r = { say: `Not proved: Conuco could not check this. ${String(x?.stderr || x?.message || x).slice(0, 300)}` } }
+      finally { checks.delete(e.sessionID) }
+      if (hold.stopped || !r) return
+      if (r.back) return void (await ctx.session.synthetic({ sessionID: e.sessionID, text: r.back, description: "Conuco: the repo's check fails, back to work" }))
+      // An error is the only thing OpenCode shows here without asking the model again. It marks the turn as failed, which is right only if the work is not proved.
+      if (r.mild) return void setTimeout(() => say(e.sessionID, r.say).catch(() => {}), 200)
+      throw new Error(r.say)
+    })
+    // An interruption does not reach the hook: without this, a check that fails later would wake a session the user stopped.
+    void (async () => { for await (const e of ctx.event.subscribe({ types: ["session.execution.interrupted"] })) { const h = checks.get(e.data.sessionID); if (h) { h.stopped = true; h.kill?.() } } })().catch(() => {})
 
     // The screen shows only the description, so the news goes there.
     const say = (sessionID, text) => ctx.session.synthetic({ sessionID, text, description: text.replaceAll("\n", " · ").slice(0, 400), resume: false })

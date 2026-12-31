@@ -9,8 +9,16 @@ The harness in this repo: the skills, agents, permissions and engine that agents
 _Avoid_: AI config, AI dotfiles, setup
 
 **Host**:
-The program an agent session runs in. **Conuco** runs on OpenCode; Claude Code comes later.
+The program an agent session runs in: OpenCode or Claude Code.
 _Avoid_: runtime, agent, client
+
+**Machine**:
+A computer where **Conuco** is installed, on one **Host** or both.
+_Avoid_: device, node, environment
+
+**Quality Bar**:
+What must be proved before a change counts as finished. It is the same on every **Machine** and **Host**, however the change was asked for.
+_Avoid_: standards, guidelines, definition of done
 
 **User**:
 Whoever installs **Conuco** and hands it goals.
