@@ -262,9 +262,8 @@ test("a hard case goes to the stronger model of its role, and only that one", { 
 
 test("the skills of others are there one by one, and the user's own version wins", { skip, timeout: 60_000 }, async (t) => {
   const w = await world(t, () => "ok", {}, (home) => { const d = path.join(home, ".agents/skills/to-spec"); fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(path.join(d, "SKILL.md"), "---\nname: to-spec\ndescription: mine\n---\nThe user's own\n") })
-  const all = await w.until("the skills", async () => { const x = new Map((await w.api("GET", `/skill?location%5Bdirectory%5D=${encodeURIComponent(w.repo)}`)).map((s) => [s.id, s])); return x.has("conuco") && x.has("to-spec") && x })
+  const all = await w.until("the skills", async () => { const x = new Map((await w.api("GET", `/skill?location%5Bdirectory%5D=${encodeURIComponent(w.repo)}`)).map((s) => [s.id, s])); return x.has("conuco") && /^The user's own/.test(x.get("to-spec")?.content) && x }) // OpenCode adds the user's a moment after the plugin's
   for (const id of ["grilling", "to-spec", "to-tickets", "tdd", "code-review", "wayfinder", "ponytail", "humanizer", "conuco"]) assert.ok(all.has(id), id)
-  assert.match(all.get("to-spec").content, /^The user's own/)
   // As their authors marked them: the model sees some, the rest wait to be called by name.
   for (const id of ["to-tickets", "wayfinder", "conuco", "ponytail", "humanizer"]) assert.equal(all.get(id).autoinvoke, false, id)
   for (const id of ["grilling", "tdd", "code-review"]) assert.notEqual(all.get(id).autoinvoke, false, id)
