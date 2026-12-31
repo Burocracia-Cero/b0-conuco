@@ -2,7 +2,7 @@
 
 Hand over a goal to your coding agent. Get back a branch that is proved, not a promise.
 
-Conuco is a plugin for [OpenCode](https://opencode.ai). A fresh agent does one step, a program runs the checks, and it repeats until they all pass and another agent cannot break the result.
+Conuco is a plugin for [OpenCode](https://opencode.ai). It takes an idea to a pull request by itself, with the method of [Matt Pocock's skills](https://github.com/mattpocock/skills) and the autonomy of [pstack](https://github.com/cursor/plugins/tree/main/pstack). It asks what only you can answer, once, at the start.
 
 **Early version.** Tried on small test repos, mostly on Linux. Read the diff of a branch before you merge it.
 
@@ -19,7 +19,7 @@ You need OpenCode 2.6.7 or later with a model connected (the free ones run out q
 | | |
 |---|---|
 | Update | `opencode plugin update github:Burocracia-Cero/b0-conuco` |
-| Stay on one version | add `#v0.1.0` to the install line |
+| Stay on one version | add `#v0.2.0` to the install line |
 | Remove | `opencode plugin remove github:Burocracia-Cero/b0-conuco` |
 | Remove what it saved | `rm -rf ~/.local/state/conuco`, with no loop running |
 | Branches it made | `git branch --list 'ralph/*'`. They are your work, so nothing deletes them for you |
@@ -38,16 +38,46 @@ It tells you what will count as done and gives you the chat back. When it ends, 
 
 In a tiny repo this took 49 seconds, with Sonnet in the session and Haiku in the loop. It uses at least three sessions: the one you talk to, one that works and one that reviews. A long one stops at 12 rounds or 2 hours unless you ask for more.
 
+## From an idea to a pull request
+
+`/conuco <goal>` picks where to start and goes on alone:
+
+| Stage | What happens |
+|---|---|
+| **Align** | Looks up the facts, decides what can be undone, and asks you the rest in one round, each with a recommended answer. "Yes to all" is enough |
+| **Spec** and **tickets** | Writes what was agreed, and splits it into thin pieces that can each be tried |
+| **Loop** | A fresh agent for each ticket. A program checks |
+| **Review** | Agents that did not write the code: is it what was asked, does it follow the repo's rules, can they break it |
+| **Ship** | Opens the pull request with the evidence and stays with it until it is green. You merge |
+
+A small goal skips to the work. If you say you are leaving, it does not ask: it takes its own recommendations and lists them as assumed.
+
+You can also ask for one stage or another way of working, in your own words:
+
+```text
+/conuco grill me about this plan
+/conuco the export fails with accents          (a bug: first a command that fails, then the cause)
+/conuco the list takes four seconds            (measures before it changes anything)
+/conuco review this branch
+/conuco split docs/spec.md into tickets and build them
+/conuco show me three versions of the settings page
+/conuco find what makes this codebase hard to change
+/conuco triage the open issues
+/conuco I want to rebuild billing and do not know where to start   (a map of decisions)
+```
+
+If you have Matt Pocock's skills installed, they keep working. Conuco does not use or replace them.
+
 ## Commands
 
 | | |
 |---|---|
-| `/conuco <goal>` | Works with you in the session. Picks a way of working (bug, feature, refactor, prototype...) and proves the result |
+| `/conuco <goal>` | From an idea to a pull request, or any one stage of it |
 | `/ralph <goal>` | Works alone, in the background, until a program says it is done |
 | `/ralph status`, `/ralph stop` | No model involved |
 | `/catch-up` | What changed while you were away and what waits for you |
 
-Two more skills wait until they are needed: `verify-setup` teaches the agent to drive your app like a person, and `correct` turns a repeated mistake into a check.
+Two more skills wait until they are needed: `verify-setup` teaches the agent to drive your app like a person, and `correct` turns a repeated mistake into a check and looks back at a session.
 
 ## How the loop decides
 
@@ -57,15 +87,44 @@ Two more skills wait until they are needed: `verify-setup` teaches the agent to 
 4. When all pass, a reviewer tries to break the result. A finding counts only if a command shows it.
 5. If the goal contradicts itself or a login is missing, it tells you what it needs and does the rest.
 
+## The helpers
+
+Seven agents, each for something the main session should not do alone:
+
+| Agent | What it does | Files |
+|---|---|---|
+| `conuco-scout` | Finds facts in the code, its history, official docs or data, with sources | reads |
+| `architect` | Makes the plan before building: shape, order and risks. Checks the structure of finished code | reads |
+| `conuco-critic` | Attacks the plan before it is built | reads |
+| `conuco-worker` | Builds one ticket, test first | writes |
+| `conuco-reviewer` | Judges finished code through one lens: spec, standards, break it, speed or docs | reads |
+| `conuco-security` | Attacks what touches login, money, personal data, secrets or outside input | reads |
+| `conuco-tester` | Uses the app like a person, or runs the tests and tells only what failed | reads |
+
+Conuco calls them by itself. The ones that read cannot use the file editing tools, and none can publish. They can run commands, so this is a guard rail, not a wall.
+
 ## Choose the models
 
-By default everything uses your session's model. To set one for each role, edit the entry in `~/.config/opencode/opencode.json`:
+By default everything uses your session's model. To set one for each role, edit the entry in `~/.config/opencode/opencode.json`. Name only the ones you want to change:
 
 ```json
-{ "plugins": [{ "package": "github:Burocracia-Cero/b0-conuco", "options": { "worker": "provider/model", "reviewer": "provider/model" } }] }
+{ "plugins": [{ "package": "github:Burocracia-Cero/b0-conuco", "options": { "worker": "provider/model", "reviewer": "provider/model", "scout": "provider/cheap-model" } }] }
 ```
 
-A cheap worker with a strong session model works well: the session writes the checks, and those are what matter.
+The roles are `scout`, `architect`, `critic`, `worker`, `reviewer`, `security` and `tester`. `worker` and `reviewer` are also the ones of the loop. Add `-hard` to a role for its difficult cases: what cannot be undone, or touches login, money, personal data or secrets. The effort goes after `#`. For example, with Claude:
+
+```json
+"options": {
+  "architect": "claude-agent/opus#high",   "architect-hard": "claude-agent/opus#xhigh",
+  "security":  "claude-agent/opus#high",   "security-hard":  "claude-agent/opus#xhigh",
+  "critic":    "claude-agent/opus#high",
+  "reviewer":  "claude-agent/sonnet#high", "reviewer-hard":  "claude-agent/opus#high",
+  "worker":    "claude-agent/sonnet#medium",
+  "scout":     "claude-agent/haiku",       "tester":         "claude-agent/haiku"
+}
+```
+
+Spend where a mistake is expensive and few words are read: the plan, the attack on the plan, and security. A cheap worker with a strong session model works well: the session writes the checks, and those are what matter.
 
 ## What it may do on your computer
 
@@ -81,4 +140,4 @@ A queue of tickets that runs at night in a sandbox, merging low-risk work by its
 
 `npm test` runs the real OpenCode with a scripted model, in about half a minute. `bash test/install.sh` installs, uses and removes it in an empty home. Neither costs anything. Terms are in [GLOSSARY.md](GLOSSARY.md).
 
-Ideas and text come from pstack, oh-my-claudecode and others: see [CREDITS.md](plugin/CREDITS.md). MIT license.
+Ideas and text come from Matt Pocock's skills, pstack, oh-my-claudecode and others: see [CREDITS.md](plugin/CREDITS.md). MIT license.

@@ -132,3 +132,13 @@ test("one step that cannot be done does not stop the others", async () => {
   assert.match(r.why, /hard \(4 tries[\s\S]*odd \(it needs a login\)/)
   assert.ok(!w.asked.some((a) => a.role === "reviewer"))
 })
+
+test("a step whose blocker cannot be done waits, and costs no tries", async () => {
+  const c = { goal: "g", steps: [{ title: "base", check: "b" }, { title: "on top", check: "t", after: ["base"] }, { title: "apart", check: "a", brief: "TICKET 3" }] }
+  const w = world({ worker: (w, p) => /Its check: b/.test(p) ? "BLOCKED: it needs a login" : fix(w, p) })
+  const r = await ralph(c, w.io)
+  assert.equal(r.status, "needs-you"); assert.equal(r.round, 2); assert.match(r.why, /on top \(needs "base"\)/); assert.ok(w.commits.includes("apart"))
+  const prompts = w.asked.filter((a) => a.role === "worker").map((a) => a.prompt ?? a.text ?? JSON.stringify(a))
+  assert.equal(prompts.filter((p) => p.includes("TICKET 3")).length, 1, "only its own round gets the ticket")
+  assert.match((await preflight({ goal: "g", steps: [{ title: "x", check: "b", after: ["nope"] }] }, world().io)).bad.join(), /not the title of an earlier step/)
+})

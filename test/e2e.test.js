@@ -17,10 +17,10 @@ async function world(t, answer, config = {}) {
   fs.mkdirSync(path.join(home, ".config/opencode"), { recursive: true }); fs.mkdirSync(repo)
   const git = (...a) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-C", repo, ...a], { encoding: "utf8" }).trim()
   fs.writeFileSync(path.join(repo, "a.txt"), "start\n"); git("init", "-q", "-b", "main"); git("config", "user.name", "t"); git("config", "user.email", "t@example.invalid"); git("add", "."); git("commit", "-qm", "Start")
-  const seen = [], model = await fakeModel((m, tools) => { seen.push({ m, tools }); return answer(m, tools) })
+  const seen = [], model = await fakeModel((m, tools, name) => { seen.push({ m, tools, name }); return answer(m, tools) })
   fs.writeFileSync(path.join(home, ".config/opencode/opencode.json"), JSON.stringify({
-    update: "disable", model: "fake/m", plugins: [here], ...config,
-    providers: { fake: { name: "Fake", package: "@opencode/ai/providers/openai-compatible", settings: { baseURL: model.url, apiKey: "none" }, models: { m: { name: "m", capabilities: { tools: true } } } } },
+    update: "disable", model: "fake/m", plugins: [config.options ? { package: here, options: config.options } : here], ...{ ...config, options: undefined },
+    providers: { fake: { name: "Fake", package: "@opencode/ai/providers/openai-compatible", settings: { baseURL: model.url, apiKey: "none" }, models: Object.fromEntries(["m", "strong"].map((n) => [n, { name: n, capabilities: { tools: true } }])) } },
   }))
   const port = await freePort(), url = `http://127.0.0.1:${port}`, auth = { authorization: `Basic ${btoa("opencode:e2e")}`, "content-type": "application/json" }
   let logs = "", server
@@ -191,6 +191,20 @@ test("a refused resume keeps the unfinished work", { skip, timeout: 120_000 }, a
   mode = "good"; await w.command("ralph", "resume it"); assert.match(await w.ended(), /Status: done/)
 })
 
+test("a ticket reaches only its own worker, and one that is blocked is set aside", { skip, timeout: 90_000 }, async (t) => {
+  const steps = [{ title: "base", check: "test -f base" }, { title: "top", check: "test -f top", after: ["base"] }, { title: "apart", check: "test -f apart", brief: "TICKET-THREE" }]
+  const w = await world(t, (m) => {
+    if (role(m) === "front") return did(m) ? "ok" : start({ steps })
+    if (role(m) === "reviewer") return '{"blocking":[]}'
+    const text = m.filter((x) => x.role === "user").map((x) => x.text).join("\n")
+    if (/Its check: test -f base/.test(text)) return "BLOCKED: it needs a login"
+    return did(m) ? "ok" : ["shell", { command: text.includes("TICKET-THREE") ? "touch apart && echo x > apart" : "true" }]
+  })
+  await w.command("ralph", "x"); const end = await w.ended()
+  assert.match(end, /Status: needs-you/); assert.match(end, /top \(needs "base"\)/); assert.match(end, /Rounds: 2/)
+  assert.equal(w.git("show", `${branchOf(end)}:apart`), "x")
+})
+
 test("git will not push to a server, however the command is written", { skip, timeout: 90_000 }, async (t) => {
   let said = ""
   const w = await world(t, (m) => {
@@ -221,4 +235,26 @@ test("without a git identity it refuses before any work", { skip, timeout: 60_00
   w.git("config", "--unset", "user.email"); w.git("config", "user.useConfigOnly", "true")
   await w.command("ralph", "x"); await w.until("the refusal", () => answer)
   assert.match(answer, /git config user\.email/); assert.equal(w.git("branch", "--list", "ralph/*"), "")
+})
+
+test("a reviewing helper has its role, cannot change files or publish, and the user's rules and models win", { skip, timeout: 90_000 }, async (t) => {
+  const tries = [["write", { path: "a.txt", content: "changed" }], ["shell", { command: "git -C . push origin main" }], ["shell", { command: "touch forbidden.txt" }], ["ralph_start", { goal: "x", steps: [{ title: "x", check: "false" }] }], ["shell", { command: "echo ran" }]], said = []
+  const w = await world(t, (m) => {
+    if (!m.some((x) => x.role === "system" && /You review a change you did not write/.test(x.text))) return did(m) ? "ok" : ["subagent", { agent: "conuco-reviewer", description: "review", prompt: "Lens: break it" }]
+    const n = m.filter((x) => x.role === "tool").length; if (n) said[n - 1] = m.findLast((x) => x.role === "tool").text
+    return tries[n] ?? "No findings"
+  }, { permissions: [{ action: "*", resource: "*", effect: "allow" }, { action: "shell", resource: "touch *", effect: "deny" }], agents: { "conuco-critic": { model: "fake/m" } } })
+  await w.command("conuco", "review"); await w.until("the review", () => said[4])
+  for (const i of [0, 1, 2, 3]) assert.match(said[i], /denied|permission/i, `${JSON.stringify(tries[i])}: ${said[i]}`)
+  assert.match(said[4], /ran/); assert.equal(fs.readFileSync(path.join(w.repo, "a.txt"), "utf8"), "start\n")
+  assert.ok(!fs.existsSync(path.join(w.repo, "forbidden.txt")))
+  await w.until("the report", async () => (await w.messages()).some((x) => /No findings/.test(x.text ?? "")))
+})
+
+test("a hard case goes to the stronger model of its role, and only that one", { skip, timeout: 90_000 }, async (t) => {
+  const briefs = ["[hard] Plan the login", "Plan the colors"]
+  const plans = (x) => x.m.some((y) => y.role === "system" && /You make the plan/.test(y.text))
+  const w = await world(t, (m) => { if (plans({ m })) return "The plan"; const n = m.filter((x) => x.role === "tool").length; return briefs[n] ? ["subagent", { agent: "architect", description: "plan", prompt: briefs[n] }] : "ok" }, { options: { architect: "fake/m", "architect-hard": "fake/strong" } })
+  await w.command("conuco", "plan"); const got = await w.until("both plans", () => { const x = w.seen.filter(plans); return x.length >= 2 && x })
+  for (const x of got) assert.equal(x.name, x.m.some((y) => y.text.includes("[hard]") && y.role === "user") ? "strong" : "m")
 })

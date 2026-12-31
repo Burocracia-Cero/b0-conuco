@@ -25,8 +25,9 @@ export async function preflight({ goal, steps, check, resume }, io) {
   const bad = [], why = []
   if (!goal?.trim()) bad.push("the goal is empty")
   if (!steps?.length) bad.push("there are no steps")
-  for (const s of steps ?? []) {
+  for (const [i, s] of (steps ?? []).entries()) {
     if (!s.title?.trim() || !s.check?.trim()) { bad.push("a step has no title or no check"); continue }
+    for (const a of s.after ?? []) if (!steps.slice(0, i).some((x) => x.title === a)) bad.push(`"${s.title}" comes after "${a}", which is not the title of an earlier step`)
     const r = await io.run(s.check)
     if (r.code !== 0) why.push(`"${s.title}" fails now with exit code ${r.code}: ${tail(r.out, 300) || "(no output)"}`)
     if (r.late) bad.push(`"${s.title}": its check did not end in time`)
@@ -73,6 +74,8 @@ export async function ralph(contract, io) {
       const r = await io.run(s.check)
       if (r.code === 0) { passed++; continue }
       const t = s.repo ? (steps.repo ??= { tries: 0 }) : s
+      const waits = s.after?.find((a) => parked.some((p) => p.title === a))
+      if (waits && !t.parked) { t.parked = { why: `needs "${waits}"` }; io.log("parked", { step: s.title, why: t.parked.why }) }
       if (t.parked) parked.push({ title: s.title, ...t.parked })
       else if (!next) { next = s; failed = r }
     }
@@ -163,14 +166,15 @@ All the steps. A program runs each check after you finish; your word does not co
 ${list(steps)}${check ? `\nRepo check, must keep passing: ${check}` : ""}
 
 Work on this step only: ${next.title}
-Its check: ${next.check}
+Its check: ${next.check}${next.brief ? `\nIts ticket. Read any file it names before you start:\n${next.brief}` : ""}
 It failed with exit code ${failed.code}:
 ${tail(failed.out) || "(no output)"}
 ${notes.length ? `\nNotes from earlier rounds:\n${notes.slice(-3).join("\n")}\n` : ""}${rethink ? "\nTwo tries at this step failed and their uncommitted changes were dropped. Those tries probably share a wrong assumption. Write it down and test it before you change code.\n" : ""}
 Rules:
 - Look at git log and git status first. Make the smallest change that makes the check pass for real.
 - Never edit a check to make it pass, and do not change or delete an existing test. Fix the cause, not the symptom.
-- If the repo has tests, add one that fails without your change. Update help text and docs that your change makes wrong.
+- Read GLOSSARY.md and docs/adr/ if they exist. Use those words, and keep those decisions.
+- If the repo has tests, write yours first and see it fail. Test what a user of the code sees, through its public interface. Take the expected value from the goal or a worked example, never from the code. Update help text and docs that your change makes wrong.
 - Run commands in the foreground and wait for them. When you end your turn, the round is over.
 - Do not commit, push, merge or switch branches. The program commits.
 - Never use git stash: it is shared with the user.
@@ -186,6 +190,7 @@ A blocking finding is a defect a real user of this change would hit. Each one ne
 - "title"
 - "breaks": the exact words above that it violates, copied
 - "command": a shell command that exits non-zero now and will exit 0 once it is fixed. A program reruns it.
+Look for each thing: something asked for that is missing or partial; something built that looks right and is not; something that worked before and now does not.
 Leave out style, risks you did not reproduce, and edge cases nobody asked for. No findings is a good answer.
 
 End with one line of JSON: {"blocking":[{"title":"...","breaks":"...","command":"..."}]}
