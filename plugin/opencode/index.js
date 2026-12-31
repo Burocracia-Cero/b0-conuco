@@ -110,7 +110,7 @@ export default {
       if (e.effect === "ask" && shared.sessions.has(e.sessionID)) { e.effect = "deny"; e.message = "Nobody is watching this session, so this is refused. Find another way or end with BLOCKED." }
     })
     // A command left in the background would end the round before its result is known.
-    await ctx.tool.hook("execute.before", (e) => {
+    await ctx.tool.hook("execute.before", async (e) => {
       // Said here too, because a user who allows everything would undo the rules above.
       if (readers.has(e.agent) && EDITORS.has(e.tool)) throw new Error("Permission denied: this role reads and runs, but does not change files")
       if (helpers.has(e.agent) && e.tool === "ralph_start") throw new Error("Permission denied: a helper does not start loops")
@@ -120,7 +120,7 @@ export default {
       const hard = e.tool === "subagent" && !e.input?.model && !e.input?.sessionID && /^\s*\[hard\]/i.test(e.input?.prompt ?? "") && ctx.options[`${byID.get(e.input.agent)?.role}-hard`]
       if (hard) e.input = { ...e.input, model: hard }
       const wt = shared.sessions.get(e.sessionID)
-      if (!wt && e.tool === "shell") { const why = publish(e.sessionID, e.input?.command ?? "", e.input?.workdir ? path.resolve(ctx.location.directory, e.input.workdir) : ctx.location.directory); if (why) throw new Error(why) }
+      if (!wt && e.tool === "shell") { let id = e.sessionID; for (let p; (p = await parent(id));) id = p; const why = publish(id, e.input?.command ?? "", e.input?.workdir ? path.resolve(ctx.location.directory, e.input.workdir) : ctx.location.directory); if (why) throw new Error(why) }
       if (!wt) return
       if (e.tool === "shell") e.input = { ...e.input, background: false, timeout: 600_000 }
       if (!EDITORS.has(e.tool)) return
@@ -136,13 +136,12 @@ export default {
     })
 
     // The Quality Bar. A loop runs its own checks, and what a helper changes is checked with the session that called it.
-    const checks = new Map(), child = new Map()
-    const applies = async (id) => {
-      if (shared.sessions.has(id)) return false
-      if (!child.has(id)) child.set(id, !!(await ctx.session.get({ sessionID: id })).parentID)
-      return !child.get(id)
-    }
-    await ctx.session.hook("experimental.step", async (e) => { if (e.first && await applies(e.sessionID)) begin(e.sessionID, ctx.location.directory) })
+    const checks = new Map(), parents = new Map()
+    const parent = async (id) => { if (!parents.has(id)) parents.set(id, (await ctx.session.get({ sessionID: id })).parentID ?? null); return parents.get(id) }
+    const applies = async (id) => !shared.sessions.has(id) && !(await parent(id))
+    await ctx.session.hook("experimental.step", async (e) => {
+      if (e.first && await applies(e.sessionID)) try { begin(e.sessionID, ctx.location.directory) } catch (x) { console.error("conuco:", x) } // never stands in the way of the user's message
+    })
     await ctx.session.hook("experimental.idle", async (e) => {
       if (e.background.some((b) => b.kind === "subagent") || !(await applies(e.sessionID))) return
       const last = (await ctx.session.context({ sessionID: e.sessionID })).findLast((m) => m.type === "assistant"), hold = {}

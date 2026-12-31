@@ -46,15 +46,16 @@ Give your repo a task named `check` that runs its quick tests, in the file it al
 | The agent only answered | Nothing |
 | It changed files and `check` passes | Nothing |
 | `check` fails | Sends it back to fix it, at most three times |
-| It cannot fix it, or it failed before | The agent ends with `Not proved: ...` and the reason |
-| It insists | Conuco has the last word: `Not proved: ... still fails` |
-| The agent changed what `check` runs | Does not run it, and tells you to look |
+| It cannot fix it, or it failed before | Once it has seen the failure, the agent may end with `Not proved: ...` and the reason |
+| It insists | Conuco has the last word: `Not proved: ... still fails`. `claude -p` does not print it in plain text |
+| The agent changed the `check` task itself | Does not run it, and tells you to look. It runs again from your next message on |
+| You changed the files, not the agent | Nothing, if you did it between its turns |
 | The repo has no `check` | Says so, once |
 | A branch is about to reach main | Asks once for its proof: a test that failed before for a bug, a review by another agent, and so on |
 
 It runs after every change, so keep it under two minutes. To hold people without Conuco to the same bar, run the same command in CI. On a free GitHub plan, a private repo shows a red check but does not block the merge.
 
-It is **a strong habit, not a wall**. If you interrupt the agent, nothing runs. It knows your `check`, not whether your tests are good.
+It is **a strong habit, not a wall**. If you interrupt the agent, nothing runs. It knows your `check`, not whether your tests are good, nor whether the agent edited a script that `check` calls.
 
 ## First try
 
