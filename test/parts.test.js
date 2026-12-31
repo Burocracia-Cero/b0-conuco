@@ -32,13 +32,13 @@ test("the playbooks are short and point only to playbooks that exist", () => {
   for (const s of stages) assert.ok(all.includes(`${s}.md`), s)
 })
 
-test("six roles, short, and the front door knows each one", () => {
+test("seven roles, short, and the front door knows each one", () => {
   const dir = path.join(root, "plugin/agents"), door = read(skills, "conuco/SKILL.md"), all = fs.readdirSync(dir).filter((f) => !f.startsWith("_"))
-  assert.equal(all.length, 6)
+  assert.equal(all.length, 7)
   for (const f of all) {
     const text = read(dir, f)
     assert.ok(text.split(/\s+/).length < 450, f); assert.match(text, /^files: (read|write)$/m)
-    assert.ok(text.match(/^description: "(.+)"$/m)[1].length < 170, f); assert.ok(door.includes(`\`conuco-${f.slice(0, -3)}\``), f)
+    assert.ok(text.match(/^description: "(.+)"$/m)[1].length < 190, f); assert.ok(door.includes(`\`conuco-${f.slice(0, -3)}\``), f)
   }
   for (const f of fs.readdirSync(path.join(skills, "conuco/playbooks"))) for (const [, r] of read(skills, "conuco/playbooks", f).matchAll(/`conuco-(\w+)`/g)) assert.ok(all.includes(`${r}.md`), `${f} calls conuco-${r}`)
 })

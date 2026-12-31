@@ -89,14 +89,15 @@ Two more skills wait until they are needed: `verify-setup` teaches the agent to 
 
 ## The helpers
 
-Six agents, each for something the main session should not do alone:
+Seven agents, each for something the main session should not do alone:
 
 | Agent | What it does | Files |
 |---|---|---|
 | `conuco-scout` | Finds facts in the code, its history, official docs or data, with sources | reads |
+| `conuco-architect` | Designs the shape before it is built, and checks the structure of finished code | reads |
 | `conuco-critic` | Attacks the plan before it is built | reads |
 | `conuco-worker` | Builds one ticket, test first | writes |
-| `conuco-reviewer` | Judges finished code through one lens: spec, standards, break it, structure, speed or docs | reads |
+| `conuco-reviewer` | Judges finished code through one lens: spec, standards, break it, speed or docs | reads |
 | `conuco-security` | Attacks what touches login, money, personal data, secrets or outside input | reads |
 | `conuco-tester` | Uses the app like a person, or runs the tests and tells only what failed | reads |
 
@@ -110,7 +111,7 @@ By default everything uses your session's model. To set one for each role, edit 
 { "plugins": [{ "package": "github:Burocracia-Cero/b0-conuco", "options": { "worker": "provider/model", "reviewer": "provider/model", "scout": "provider/cheap-model" } }] }
 ```
 
-`worker` and `reviewer` are also the ones of the loop. A cheap worker with a strong session model works well: the session writes the checks, and those are what matter.
+The roles are `scout`, `architect`, `critic`, `worker`, `reviewer`, `security` and `tester`. `worker` and `reviewer` are also the ones of the loop. A cheap worker with a strong session model works well: the session writes the checks, and those are what matter.
 
 ## What it may do on your computer
 

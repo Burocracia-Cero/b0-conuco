@@ -5,7 +5,7 @@
 //   /catch-up                   what changed and what waits for the user
 //   tool ralph_start            what the model calls once the checks are written
 // plus the skills in ../skills and the agents in ../agents, as conuco-<role>.
-// Options: a model for each role, { worker, reviewer, scout, critic, security, tester }, as "provider/model" or "provider/model#variant".
+// Options: a model for each role, { worker, reviewer, scout, architect, critic, security, tester }, as "provider/model" or "provider/model#variant".
 import { execFileSync, spawn } from "node:child_process"
 import crypto from "node:crypto"
 import fs from "node:fs"

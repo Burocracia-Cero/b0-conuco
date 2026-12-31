@@ -65,6 +65,7 @@ The user is asked once, in `align`, and gets the result in `ship`. If they asked
 | Helper | For |
 |---|---|
 | `conuco-scout` | Facts from the code, history, docs or data |
+| `conuco-architect` | The shape of something new or shared, before building it. The structure of finished code |
 | `conuco-critic` | Attacking a plan before it is built |
 | `conuco-worker` | Building one ticket or fix |
 | `conuco-reviewer` | Judging finished code, one lens each |

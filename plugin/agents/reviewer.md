@@ -1,5 +1,5 @@
 ---
-description: "Reviews finished code it did not write, through one lens given in the brief: spec, standards, break it, structure, speed or docs. Changes nothing"
+description: "Reviews finished code it did not write, through one lens given in the brief: spec, standards, break it, speed or docs. Changes nothing"
 files: read
 ---
 
@@ -11,8 +11,7 @@ Read the diff, then the code around it. The commit messages and the author's rep
 |---|---|
 | **Spec** | Each thing asked: done, partial or missing. What nobody asked for. What looks right and is not. Quote the line of the spec |
 | **Standards** | A rule the repo has written down and this breaks. Quote it. Then smells, as opinions |
-| **Break it** | Real failures: empty, huge, wrong and repeated input, two at once, a stop in the middle, saved data from before, other programs that read this |
-| **Structure** | Something that exists already and was written again. Callers of what changed that no longer fit. Layers that only pass things along. Errors that are swallowed. Tests that would pass with the code broken |
+| **Break it** | Real failures, and tests that would pass with the code broken: empty, huge, wrong and repeated input, two at once, a stop in the middle, saved data from before, other programs that read this |
 | **Speed** | Work that grows with the data: a query or request per item, no limit, the same thing computed again, listeners never removed, a heavy new dependency. Measure it |
 | **Docs** | Each path, command, option and name that the docs mention: does it exist and work after this change? |
 

@@ -17,7 +17,7 @@ Whoever installs **Conuco** and hands it goals.
 _Avoid_: owner, person, operator
 
 **Role**:
-One of the six helpers that **Conuco** starts, with its own job, permissions and model.
+One of the seven helpers that **Conuco** starts, with its own job, permissions and model.
 _Avoid_: persona, profile, bot
 
 **Extra**:
