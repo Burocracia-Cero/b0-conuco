@@ -139,10 +139,11 @@ test("after a restart, status shows how to go on, and it works", { skip, timeout
   assert.ok((await w.messages()).some((m) => m.type === "synthetic" && m.text.includes(`Continue with: /ralph resume ${id}`)), "status names the loop that was cut off")
 })
 
-test("checks that would test another folder are refused", { skip, timeout: 60_000 }, async (t) => {
+for (const link of [false, true]) test(`checks that would test another folder are refused${link ? ", also through a link" : ""}`, { skip, timeout: 60_000 }, async (t) => {
   let answer = "", repo = ""
   const w = await world(t, (m) => { if (did(m)) { answer = m.findLast((x) => x.role === "tool").text; return "ok" } return start({ steps: [{ title: "x", check: `cd ${repo} && false` }] }) })
-  repo = w.repo; await w.command("ralph", "x"); await w.until("the refusal", () => answer); assert.match(answer, /names the user's folder/)
+  repo = w.repo; if (link) { repo = path.join(w.home, "link"); fs.symlinkSync(w.repo, repo) }
+  await w.command("ralph", "x"); await w.until("the refusal", () => answer); assert.match(answer, /names the user's folder/)
 })
 
 test("the user's stash, their denies and files outside are out of reach", { skip, timeout: 90_000 }, async (t) => {

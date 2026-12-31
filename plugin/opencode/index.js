@@ -57,6 +57,8 @@ function real(from, p) {
     }
   }
 }
+/** Does a command name this folder, also through a link to it? */
+const namesFolder = (command, root) => command.includes(root) || (command.match(/\/[^\s"'`;|&()<>$*]+/g) ?? []).some((p) => { try { return (real("/", p) + path.sep).startsWith(fs.realpathSync(root) + path.sep) } catch { return false } })
 /** Git refuses to push to a server, however the command is written. Pushing to a folder on this computer still works, because tests do it. */
 const NO_PUSH = [["", "conuco-refuses-to-push:"], ["/", "/"], ["./", "./"], ["../", "../"], ["file://", "file://"]]
 
@@ -179,7 +181,7 @@ export default {
           c = { ...input, branch: `ralph/${slug}-${id.slice(-4)}`, base: git(top, "rev-parse", "HEAD"), root: top }
           if (git(top, "status", "--porcelain")) notes.push("The user's folder has uncommitted changes. They are not part of the loop.")
         }
-        const abroad = [...c.steps.map((s) => s.check), c.check ?? ""].find((x) => x.includes(c.root))
+        const abroad = [...c.steps.map((s) => s.check), c.check ?? ""].find((x) => namesFolder(x, c.root))
         if (abroad) return no(`this check names the user's folder, so it would not test the loop's copy. Use relative paths: ${abroad}`)
         fs.mkdirSync(dir, { recursive: true })
         const had = fs.existsSync(wt) // a copy left by a restart holds unfinished work: a refusal must not remove it
