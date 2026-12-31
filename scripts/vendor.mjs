@@ -32,7 +32,7 @@ function newer(s) {
   } finally { fs.rmSync(tmp, { recursive: true, force: true }) }
 }
 
-if (process.argv[1] === import.meta.filename) {
+if (process.argv[1] && fs.realpathSync(process.argv[1]) === import.meta.filename) { // node resolves links in one and not in the other
   const args = process.argv.slice(2).join(" ")
   if (args && args !== "--check") { console.error("Usage: node scripts/vendor.mjs [--check]"); process.exit(1) } // a typo must not copy
   const sources = JSON.parse(fs.readFileSync(file, "utf8"))

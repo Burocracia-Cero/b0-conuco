@@ -25,7 +25,11 @@ function world(t) {
     assert.equal(fs.readFileSync(list, "utf8"), JSON.stringify(sources), "sources.json untouched")
     return r
   }
-  return { upstream, run }
+  const linked = (sources, ...args) => {
+    fs.writeFileSync(list, JSON.stringify(sources)); fs.symlinkSync(root, path.join(dir, "link"))
+    return spawnSync(process.execPath, [path.join(dir, "link/scripts/vendor.mjs"), ...args], { encoding: "utf8" })
+  }
+  return { upstream, run, linked }
 }
 
 test("--check lists, per source, only the newer commits that touch what we copy", (t) => {
@@ -85,4 +89,10 @@ test("--check does not call a rewritten history current", (t) => {
   assert.equal(r.status, 1)
   assert.match(r.stderr, /^up: could not check.*no longer on the default branch/m)
   assert.doesNotMatch(r.stdout, /nothing new/)
+})
+
+test("--check works from a checkout reached through a link, as the temp folder of macOS is", (t) => {
+  const w = world(t), up = w.upstream("up"), pinned = up.commit("skills/a/SKILL.md", "start")
+  const r = w.linked({ up: { repo: up.repo, commit: pinned, from: ["skills"] } }, "--check")
+  assert.match(r.stdout, /^up: nothing new/m)
 })
