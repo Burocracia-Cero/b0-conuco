@@ -25,11 +25,22 @@ test("the playbooks are short and point only to playbooks that exist", () => {
   const dir = path.join(skills, "conuco/playbooks"), all = fs.readdirSync(dir)
   for (const f of [...all.map((x) => path.join(dir, x)), path.join(skills, "conuco/SKILL.md")]) {
     const text = read(f)
-    assert.ok(text.split(/\s+/).length < 900, f)
-    for (const [, x] of text.matchAll(/`([a-z]+\.md)`/g)) assert.ok(all.includes(x) || x === "worker.md", `${f} points to ${x}`)
+    assert.ok(text.split(/\s+/).length < (f.endsWith("SKILL.md") ? 1000 : 650), f)
+    for (const [, x] of text.matchAll(/`([a-z]+\.md)`/g)) assert.ok(all.includes(x), `${f} points to ${x}`)
   }
   const stages = read(skills, "conuco/SKILL.md").match(/^`align`.*$/m)[0].match(/\w+/g)
   for (const s of stages) assert.ok(all.includes(`${s}.md`), s)
+})
+
+test("six roles, short, and the front door knows each one", () => {
+  const dir = path.join(root, "plugin/agents"), door = read(skills, "conuco/SKILL.md"), all = fs.readdirSync(dir).filter((f) => !f.startsWith("_"))
+  assert.equal(all.length, 6)
+  for (const f of all) {
+    const text = read(dir, f)
+    assert.ok(text.split(/\s+/).length < 450, f); assert.match(text, /^files: (read|write)$/m)
+    assert.ok(text.match(/^description: "(.+)"$/m)[1].length < 170, f); assert.ok(door.includes(`\`conuco-${f.slice(0, -3)}\``), f)
+  }
+  for (const f of fs.readdirSync(path.join(skills, "conuco/playbooks"))) for (const [, r] of read(skills, "conuco/playbooks", f).matchAll(/`conuco-(\w+)`/g)) assert.ok(all.includes(`${r}.md`), `${f} calls conuco-${r}`)
 })
 
 test("no dependencies, and the changelog knows this version", () => {

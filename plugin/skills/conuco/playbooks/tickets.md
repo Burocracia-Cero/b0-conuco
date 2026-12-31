@@ -18,7 +18,8 @@ Blocked by: 01
 **Do not:** what stays as it is
 ```
 
-6. **Look at the list once more**: too big for one session, split; cannot be proved alone, join. Do not ask the user to approve it. Show the titles in one message and go on.
+6. **Have it attacked** if there are four tickets or more, or something that cannot be undone. Give `conuco-critic` the spec, the tickets and the checks. Look at each point yourself: fix what is real, say why not to the rest. A second time only if the plan changed a lot. Never a third.
+7. **Look at the list once more**: too big for one session, split; cannot be proved alone, join. Do not ask the user to approve it. Show the titles in one message and go on.
 
 ## Build them
 

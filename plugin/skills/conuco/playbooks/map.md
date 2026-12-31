@@ -9,7 +9,7 @@ For an idea too big for one session, where you cannot yet see the way. You own t
 
 | Type | Who settles it |
 |---|---|
-| research | A helper, alone, from primary sources. Start all of these now, in parallel |
+| research | `conuco-scout`, alone, from primary sources. Start all of these now, in parallel |
 | prototype | You build it (`prototype.md`). The user looks, if it is about taste |
 | task | You, or a precise list for the user if it needs their account |
 | decision | You, if it can be undone. If not, the user, by `align.md` |

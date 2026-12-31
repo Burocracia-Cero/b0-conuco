@@ -60,7 +60,17 @@ The user is asked once, in `align`, and gets the result in `ship`. If they asked
 ## Helpers
 
 - Do it yourself unless a helper gives you something: separate parts in parallel, a long search kept out of this chat, or eyes that did not write the code.
-- Start every helper with the `subagent` tool, `general` to work and `explore` to search. The first line of its brief is `Read <absolute path of this folder>/worker.md first.` Then the goal, its part, the check, and what to report.
+- Start them with the `subagent` tool. They know their job and the common rules, so the brief is only: the goal, its part, the folder and commit, the check or lens, and what to report.
+
+| Helper | For |
+|---|---|
+| `conuco-scout` | Facts from the code, history, docs or data |
+| `conuco-critic` | Attacking a plan before it is built |
+| `conuco-worker` | Building one ticket or fix |
+| `conuco-reviewer` | Judging finished code, one lens each |
+| `conuco-security` | The same, when it touches login, permissions, money, personal data, secrets or dependencies |
+| `conuco-tester` | Using the app, or running noisy tests |
+
 - Two helpers never write in the same folder. Give each its own worktree.
 - A fix or a retry goes to a fresh helper with the original brief and the last report.
 - Check a helper's result yourself: the diff and the check, not its summary.

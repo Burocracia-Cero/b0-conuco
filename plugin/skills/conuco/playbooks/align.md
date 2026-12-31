@@ -2,7 +2,7 @@
 
 You own the shared understanding. This is the one place where you ask, so that nothing stops later.
 
-1. **Look up the facts.** Code, `GLOSSARY.md`, `docs/adr/`, history, docs. Never ask for something you can find or run. A long search goes to an `explore` helper.
+1. **Look up the facts.** Code, `GLOSSARY.md`, `docs/adr/`, history, docs. Never ask for something you can find or run. A long search goes to `conuco-scout`.
 2. **Map the decisions.** Each one opens others. Take the ones you can ask now, without guessing an earlier answer.
 3. **Settle what you can alone.** If it can be undone, decide it. If seeing it would settle it, use `prototype.md`. What remains is the user's: what the product should do, money, risk, taste.
 4. **Ask all of those in one round**, numbered. For each: the question, your recommended answer and why. Word it so that "yes" accepts your answer. Plain words, one concrete example.

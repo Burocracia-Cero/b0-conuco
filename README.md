@@ -87,15 +87,30 @@ Two more skills wait until they are needed: `verify-setup` teaches the agent to 
 4. When all pass, a reviewer tries to break the result. A finding counts only if a command shows it.
 5. If the goal contradicts itself or a login is missing, it tells you what it needs and does the rest.
 
+## The helpers
+
+Six agents, each for something the main session should not do alone:
+
+| Agent | What it does | Files |
+|---|---|---|
+| `conuco-scout` | Finds facts in the code, its history, official docs or data, with sources | reads |
+| `conuco-critic` | Attacks the plan before it is built | reads |
+| `conuco-worker` | Builds one ticket, test first | writes |
+| `conuco-reviewer` | Judges finished code through one lens: spec, standards, break it, structure, speed or docs | reads |
+| `conuco-security` | Attacks what touches login, money, personal data, secrets or outside input | reads |
+| `conuco-tester` | Uses the app like a person, or runs the tests and tells only what failed | reads |
+
+Conuco calls them by itself. The ones that read cannot use the file editing tools, and none can publish. They can run commands, so this is a guard rail, not a wall.
+
 ## Choose the models
 
-By default everything uses your session's model. To set one for each role, edit the entry in `~/.config/opencode/opencode.json`:
+By default everything uses your session's model. To set one for each role, edit the entry in `~/.config/opencode/opencode.json`. Name only the ones you want to change:
 
 ```json
-{ "plugins": [{ "package": "github:Burocracia-Cero/b0-conuco", "options": { "worker": "provider/model", "reviewer": "provider/model" } }] }
+{ "plugins": [{ "package": "github:Burocracia-Cero/b0-conuco", "options": { "worker": "provider/model", "reviewer": "provider/model", "scout": "provider/cheap-model" } }] }
 ```
 
-A cheap worker with a strong session model works well: the session writes the checks, and those are what matter.
+`worker` and `reviewer` are also the ones of the loop. A cheap worker with a strong session model works well: the session writes the checks, and those are what matter.
 
 ## What it may do on your computer
 

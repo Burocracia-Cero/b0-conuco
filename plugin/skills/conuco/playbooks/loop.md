@@ -12,7 +12,7 @@ You own the definition of done. The program owns the loop. Your job is to write 
    - Test behavior from outside: run the command, call the endpoint, drive the page. A `grep` for a function name is not a check.
    - Include the case that a lazy solution would miss: the empty list, the second page, the partial match, the option written another way (`--x=1`) or with its value missing.
    - Longer than one line? Put it in a file outside the repo and call it by its absolute path. The loop's file tools cannot edit it there.
-   - Run each check now, and read why it fails. A typo also fails.
+   - Run each check now, and read why it fails. A typo also fails. So does a check that contradicts itself: read it once as if the work were done, and see that it could pass.
 5. **Tell the user in at most five lines** what will count as done and the limits. If they are here and it is reversible, do not wait for a yes.
 6. **Call `ralph_start`** with the goal, steps, the repo check, `minutes: 480, rounds: 30` if the user leaves for the night, and `setup` if a new copy of the repo needs one (`npm ci`, a `.env`). If it refuses, fix what it says. Never weaken a check to get past it. It answers why each check fails now: read that.
 7. **End your turn.** A message arrives when the loop ends.

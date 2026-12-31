@@ -4,7 +4,8 @@
 //   /ralph status | stop        no model involved
 //   /catch-up                   what changed and what waits for the user
 //   tool ralph_start            what the model calls once the checks are written
-// plus the skills in ../skills. Options: { worker, reviewer } as "provider/model" or "provider/model#variant".
+// plus the skills in ../skills and the agents in ../agents, as conuco-<role>.
+// Options: a model for each role, { worker, reviewer, scout, critic, security, tester }, as "provider/model" or "provider/model#variant".
 import { execFileSync, spawn } from "node:child_process"
 import crypto from "node:crypto"
 import fs from "node:fs"
@@ -13,7 +14,7 @@ import path from "node:path"
 import { ralph, preflight, ProviderError, LIMITS } from "../ralph.js"
 
 const STATE = path.join(process.env.XDG_STATE_HOME || path.join(os.homedir(), ".local/state"), "conuco/ralph")
-const SKILLS = path.join(import.meta.dirname, "../skills")
+const SKILLS = path.join(import.meta.dirname, "../skills"), AGENTS = path.join(import.meta.dirname, "../agents")
 // OpenCode loads one copy of a plugin per folder, and a loop's sessions live in another folder than the one that started them.
 const shared = (globalThis[Symbol.for("conuco.ralph")] ??= { loops: new Map(), sessions: new Map() })
 
@@ -93,12 +94,27 @@ export default {
       }
     })
 
+    const rules = fs.readFileSync(path.join(AGENTS, "_rules.md"), "utf8"), readers = new Set(), helpers = new Set()
+    const roles = fs.readdirSync(AGENTS).filter((f) => !f.startsWith("_")).map((f) => ({ role: f.slice(0, -3), ...front(fs.readFileSync(path.join(AGENTS, f), "utf8")) }))
+    for (const { role, get } of roles) { helpers.add(`conuco-${role}`); if (get("files") === "read") readers.add(`conuco-${role}`) }
+    // OpenCode applies the user's own config after this, so their models and their denies win.
+    await ctx.agent.transform((editor) => {
+      for (const { role, get, body } of roles) editor.update(`conuco-${role}`, (a) => {
+        Object.assign(a, { description: get("description"), mode: "subagent", system: `${body}\n\n${rules}`, ...(ctx.options[role] && { model: model(ctx.options[role]) }) })
+        for (const action of ["question", "subagent", "ralph_start", ...(get("files") === "read" ? ["edit"] : [])]) a.permissions.push({ action, resource: "*", effect: "deny" })
+      })
+    })
+
     // Nobody is there to answer inside a loop: what would ask is refused, and the agent finds another way.
     await ctx.permission.hook("evaluate", (e) => {
       if (e.effect === "ask" && shared.sessions.has(e.sessionID)) { e.effect = "deny"; e.message = "Nobody is watching this session, so this is refused. Find another way or end with BLOCKED." }
     })
     // A command left in the background would end the round before its result is known.
     await ctx.tool.hook("execute.before", (e) => {
+      // Said here too, because a user who allows everything would undo the rules above.
+      if (readers.has(e.agent) && EDITORS.has(e.tool)) throw new Error("Permission denied: this role reads and runs, but does not change files")
+      if (helpers.has(e.agent) && e.tool === "ralph_start") throw new Error("Permission denied: a helper does not start loops")
+      if (helpers.has(e.agent) && e.tool === "shell" && /\bgit\b[^;&|\n]*\bpush\b|\bgh\s+(pr\s+(create|merge|comment|review|close)|issue\s+(create|comment|close)|release)\b/.test(e.input?.command ?? "")) throw new Error("Permission denied: a helper does not publish. Report it, and the agent that called you decides")
       const wt = shared.sessions.get(e.sessionID); if (!wt) return
       if (e.tool === "shell") e.input = { ...e.input, background: false, timeout: 600_000 }
       if (!EDITORS.has(e.tool)) return

@@ -3,15 +3,19 @@
 You own the verdict on a change: this branch, a pull request, or the work since a commit.
 
 1. **Fix the starting point.** The commit the user named, or where the branch left main. Check that the diff is not empty. Find what was asked: the spec, the ticket, the commit messages.
-2. **Start fresh helpers at the same time**, who did not write the code and do not see each other's report. Give them the diff command, not your opinion.
+2. **Start the reviewers at the same time.** They did not write the code and do not see each other's report. Give each the diff command, what was asked and its lens. Not your opinion.
 
-| Reviewer | Looks for |
+| Always | `conuco-reviewer` with the lens **spec**, another with **standards**, another with **break it** |
 |---|---|
-| **Spec** | What was asked and is missing or partial. What nobody asked for. What looks right and is not. Quotes the line of the spec |
-| **Standards** | What breaks a rule the repo has written down, quoting it. Then smells, as opinions: unclear names, repeated logic, one change scattered over many files, layers for a need nobody has. The repo's rules win. Skip what a linter checks |
-| **Break it** | Makes it fail, with a command. Also far from the diff: what an API returns, stored data, another program that reads it, settings, code that runs later |
+| It touches login, permissions, money, personal data, secrets, outside input or dependencies | `conuco-security` |
+| There is something to see or use | `conuco-tester` |
+| New modules or a shared interface changed | the lens **structure** |
+| Loops over data, queries, rendering | the lens **speed** |
+| Commands, options, files or names changed | the lens **docs** |
 
-A loop that ended `done` already had Spec and Break it on that commit. Run only Standards.
+For a change of a few lines, one with **break it** is enough. If the repo has no written rules, skip **standards** and look for smells yourself.
+
+A loop that ended `done` already had **spec** and **break it** on that commit. Skip those two.
 
 3. **Check each finding yourself.** Run its command. A defect that no command shows is a doubt, not a defect.
 4. **Name the one fact** that makes this change safe, and prove it by running the real code.

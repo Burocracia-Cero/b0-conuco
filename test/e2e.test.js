@@ -236,3 +236,17 @@ test("without a git identity it refuses before any work", { skip, timeout: 60_00
   await w.command("ralph", "x"); await w.until("the refusal", () => answer)
   assert.match(answer, /git config user\.email/); assert.equal(w.git("branch", "--list", "ralph/*"), "")
 })
+
+test("a reviewing helper has its role, cannot change files or publish, and the user's rules and models win", { skip, timeout: 90_000 }, async (t) => {
+  const tries = [["write", { path: "a.txt", content: "changed" }], ["shell", { command: "git -C . push origin main" }], ["shell", { command: "touch forbidden.txt" }], ["ralph_start", { goal: "x", steps: [{ title: "x", check: "false" }] }], ["shell", { command: "echo ran" }]], said = []
+  const w = await world(t, (m) => {
+    if (!m.some((x) => x.role === "system" && /You review a change you did not write/.test(x.text))) return did(m) ? "ok" : ["subagent", { agent: "conuco-reviewer", description: "review", prompt: "Lens: break it" }]
+    const n = m.filter((x) => x.role === "tool").length; if (n) said[n - 1] = m.findLast((x) => x.role === "tool").text
+    return tries[n] ?? "No findings"
+  }, { permissions: [{ action: "*", resource: "*", effect: "allow" }, { action: "shell", resource: "touch *", effect: "deny" }], agents: { "conuco-critic": { model: "fake/m" } } })
+  await w.command("conuco", "review"); await w.until("the review", () => said[4])
+  for (const i of [0, 1, 2, 3]) assert.match(said[i], /denied|permission/i, `${JSON.stringify(tries[i])}: ${said[i]}`)
+  assert.match(said[4], /ran/); assert.equal(fs.readFileSync(path.join(w.repo, "a.txt"), "utf8"), "start\n")
+  assert.ok(!fs.existsSync(path.join(w.repo, "forbidden.txt")))
+  await w.until("the report", async () => (await w.messages()).some((x) => /No findings/.test(x.text ?? "")))
+})
