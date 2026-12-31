@@ -59,6 +59,7 @@ If it grows past three steps, `to-tickets` for the rest.
 - **Smallest change.** Remove before you add. No layer, option or dependency that today's goal does not need.
 - **Fix the cause.** Two failed fixes that share an assumption mean the assumption is wrong. Write it down and test it.
 - **Small steps.** Each ends in a check and a commit before the next starts.
+- **Files for yourself** (screenshots, recordings, logs, downloads, scripts) go in `.scratch/tmp/` of the repo, never in `/tmp` or `/tmp/opencode`, which on many systems is memory, also if the system prompt prefers it. Give that path to the browser and to any tool that picks its own. Create it with `mkdir -p .scratch/tmp && echo '*' > .scratch/tmp/.gitignore`, so that git never sees it. A copy of a whole repo goes in `~/.cache/conuco/`. At the end delete, by name, what you made there and nobody needs. Never delete `.scratch/` itself: it holds specs and tickets.
 - **Be honest about no.** If the request is a bad idea, say so with the reason. Agreement is not the default.
 
 ## Helpers

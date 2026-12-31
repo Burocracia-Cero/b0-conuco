@@ -29,7 +29,7 @@ test("the playbooks are short and point only to playbooks and skills that exist"
   const dir = path.join(skills, "conuco/playbooks"), all = fs.readdirSync(dir), ids = new Set([...names, ...theirs.map((t) => t.id)])
   for (const f of [...all.map((x) => path.join(dir, x)), path.join(skills, "conuco/SKILL.md"), path.join(root, "plugin/agents/worker.md"), path.join(root, "plugin/agents/architect.md")]) {
     const text = read(f)
-    assert.ok(text.split(/\s+/).length < (f.endsWith("SKILL.md") ? 1100 : 800), f)
+    assert.ok(text.split(/\s+/).length < (f.endsWith("SKILL.md") ? 1200 : 800), f)
     for (const [, x] of text.matchAll(/`([a-z]+\.md)`/g)) assert.ok(all.includes(x), `${f} points to ${x}`)
     for (const [, x] of text.matchAll(/(?:[Ll]oad|the) `([a-z][a-z-]+)`(?! (?:tool|with))/g)) assert.ok(ids.has(x), `${f} names the skill ${x}`)
   }

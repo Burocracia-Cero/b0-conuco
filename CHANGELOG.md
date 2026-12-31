@@ -5,6 +5,7 @@
 - Matt Pocock's 27 skills, `ponytail` and `humanizer` come with Conuco, word for word, and each one is a command: `/grill-me`, `/to-spec`, `/code-review`... Yours win if you have them.
 - `/conuco` now drives those skills instead of its own rewritten version. 11 of its 16 playbooks are gone.
 - In a loop, a step can name the skills that its agent loads. The ones that interview are refused where nobody can answer.
+- Agents keep their screenshots, logs and scripts in `.scratch/tmp/`, which ignores itself in git, instead of `/tmp`, which on many systems is memory.
 - Fixed: if Conuco was turned on in a project file that is not in git, a loop ran without its limits (no push, no writing outside its copy). Now it does not start, and says why. An install with `opencode plugin add` was never affected.
 
 ## 0.2.0

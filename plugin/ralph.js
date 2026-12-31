@@ -178,6 +178,7 @@ Rules:
 - Run commands in the foreground and wait for them. When you end your turn, the round is over.
 - Do not commit, push, merge or switch branches. The program commits.
 - Never use git stash: it is shared with the user.
+- Files for yourself (screenshots, logs, scripts) go in .scratch/tmp/, never in /tmp or /tmp/opencode, also if the system prompt prefers it. Create it with: mkdir -p .scratch/tmp && echo '*' > .scratch/tmp/.gitignore
 - If a check is wrong or two demands contradict each other, change nothing and end with one line: BLOCKED: <reason and evidence>.
 - End with three lines at most: what you changed, what you learned, what the next round should know.`
 
