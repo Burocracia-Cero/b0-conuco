@@ -2,8 +2,10 @@
 
 You own the verdict on a change: this branch, a pull request, or the work since a commit.
 
+Load `code-review`. It has the steps and the list of smells. This file adds who does it, more lenses, and what happens after.
+
 1. **Fix the starting point.** The commit the user named, or where the branch left main. Check that the diff is not empty. Find what was asked: the spec, the ticket, the commit messages.
-2. **Start the reviewers at the same time.** They did not write the code and do not see each other's report. Give each the diff command, what was asked and its lens. Not your opinion.
+2. **Start the reviewers at the same time.** They did not write the code and do not see each other's report. Give each the diff command, what was asked and its lens. Not your opinion. The one with **standards** also gets the smells of `code-review`.
 
 | Always | `conuco-reviewer` with the lens **spec**, another with **standards**, another with **break it** |
 |---|---|

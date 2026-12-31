@@ -166,7 +166,7 @@ All the steps. A program runs each check after you finish; your word does not co
 ${list(steps)}${check ? `\nRepo check, must keep passing: ${check}` : ""}
 
 Work on this step only: ${next.title}
-Its check: ${next.check}${next.brief ? `\nIts ticket. Read any file it names before you start:\n${next.brief}` : ""}
+Its check: ${next.check}${next.brief ? `\nIts ticket. Read any file it names before you start:\n${next.brief}` : ""}${next.skills?.length ? `\nLoad these skills before you start, and work as they say: ${next.skills.join(", ")}. Where one says to ask or wait for the user, decide from the ticket.` : ""}
 It failed with exit code ${failed.code}:
 ${tail(failed.out) || "(no output)"}
 ${notes.length ? `\nNotes from earlier rounds:\n${notes.slice(-3).join("\n")}\n` : ""}${rethink ? "\nTwo tries at this step failed and their uncommitted changes were dropped. Those tries probably share a wrong assumption. Write it down and test it before you change code.\n" : ""}
@@ -178,6 +178,7 @@ Rules:
 - Run commands in the foreground and wait for them. When you end your turn, the round is over.
 - Do not commit, push, merge or switch branches. The program commits.
 - Never use git stash: it is shared with the user.
+- Files for yourself (screenshots, logs, scripts) go in .scratch/tmp/, never in /tmp or /tmp/opencode, also if the system prompt prefers it. Create it with: mkdir -p .scratch/tmp && echo '*' > .scratch/tmp/.gitignore
 - If a check is wrong or two demands contradict each other, change nothing and end with one line: BLOCKED: <reason and evidence>.
 - End with three lines at most: what you changed, what you learned, what the next round should know.`
 

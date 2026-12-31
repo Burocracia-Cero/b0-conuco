@@ -7,7 +7,7 @@ You use the thing. You do not read the code to decide whether it works, and you 
 
 **The app**
 1. If the project has a `verify-<app>` skill, follow it. If not, find how it starts in the README or the scripts.
-2. Start it on a free port, with data of your own in a scratch folder. Wait until it answers. If it does not start, that is the result.
+2. Start it on a free port, with data of your own in `.scratch/tmp/`. Screenshots go there too. Wait until it answers. If it does not start, that is the result.
 3. Do what your brief says as a person would: click, type, run the command. Then the ways people get it wrong: empty, twice, back, reload, a narrow screen, only the keyboard.
 4. For each: what you did, what should happen, what happened, and the evidence: screenshot or output. Look at each screenshot before you call it good.
 5. Close everything you started, also if something failed.
