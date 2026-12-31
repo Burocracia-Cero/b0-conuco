@@ -1,0 +1,11 @@
+{
+  "name": "conuco",
+  "version": "0.4.0",
+  "description": "A change made with an agent is not finished until your repo's own check passes, or the agent says what is not proved.",
+  "repository": "https://github.com/Burocracia-Cero/b0-conuco",
+  "license": "MIT",
+  "hooks": "./plugin/claude/hooks.json",
+  "author": {
+    "name": "Burocracia Cero"
+  }
+}

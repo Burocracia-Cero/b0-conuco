@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.0
+
+- **The Quality Bar, in every session, on OpenCode and on Claude Code.** When a turn ends and files changed, Conuco runs the repo's own `check`. If it fails, the agent goes back to fix it, at most three times, or says what is not proved. No command to type. A question costs nothing.
+- The first time a branch is about to reach main (`gh pr create`, `gh pr merge`, a push to main), the agent is asked for the proof of that kind of change. Not if only text or images changed.
+- Conuco installs on Claude Code. For now it brings only the Quality Bar: `/conuco`, `/ralph` and the skills are still only for OpenCode.
+
 ## 0.3.0
 
 - Matt Pocock's 27 skills, `ponytail` and `humanizer` come with Conuco, word for word, and each one is a command: `/grill-me`, `/to-spec`, `/code-review`... Yours win if you have them.

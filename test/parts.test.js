@@ -67,5 +67,6 @@ test("seven roles, short, and the front door knows each one", () => {
 test("no dependencies, and the changelog knows this version", () => {
   const p = JSON.parse(read(root, "package.json"))
   assert.equal(p.dependencies, undefined)
+  assert.equal(JSON.parse(read(root, ".claude-plugin/plugin.json")).version, p.version, "Claude Code sees an update only when this changes")
   assert.match(read(root, "CHANGELOG.md"), new RegExp(`^## ${p.version.replaceAll(".", "\\.")}\\b`, "m"))
 })

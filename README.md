@@ -1,32 +1,65 @@
 # Conuco
 
-Hand over a goal to your coding agent. Get back a branch that is proved, not a promise.
+Work made with a coding agent, proved and not just promised. The same on every computer, on OpenCode and on Claude Code.
 
-Conuco is a plugin for [OpenCode](https://opencode.ai). It takes an idea to a pull request by itself, driving [Matt Pocock's skills](https://github.com/mattpocock/skills) with the autonomy of [pstack](https://github.com/cursor/plugins/tree/main/pstack). Every skill also works alone. It asks what only you can answer, once, at the start.
+Conuco does two things:
+
+1. **It holds every change to one bar.** You work as always. If the agent changed files, your repo's own `check` runs before it may finish.
+2. **It works alone when you want** (only on [OpenCode](https://opencode.ai) for now). It takes an idea to a pull request by itself, driving [Matt Pocock's skills](https://github.com/mattpocock/skills) with the autonomy of [pstack](https://github.com/cursor/plugins/tree/main/pstack). Every skill also works alone. It asks what only you can answer, once, at the start.
 
 **Early version.** Tried on small test repos, mostly on Linux. Read the diff of a branch before you merge it.
 
 ## Install
 
+Paste this. It installs on the ones you have, and running it again changes nothing:
+
 ```bash
-opencode plugin add github:Burocracia-Cero/b0-conuco
+r=Burocracia-Cero/b0-conuco
+if command -v opencode >/dev/null; then opencode plugin add github:$r; fi
+if command -v claude >/dev/null; then claude plugin install conuco --marketplace $r; fi
 ```
 
-Restart OpenCode and type `/ralph status`. If it answers "No loop is running", it works.
+Restart them. In OpenCode, type `/ralph status`. If it answers "No loop is running", it works.
 
-You need OpenCode 2.6.7 or later with a model connected (the free ones run out quickly), `git` with your name and email set, and Linux, macOS or WSL (on macOS only the automatic tests have run; WSL is not tested yet).
+For Claude Code you need version 2.1.358 or later and Node 22 or later. For OpenCode you need version 2.6.7 or later with a model connected (the free ones run out quickly), `git` with your name and email set, and Linux, macOS or WSL (on macOS only the automatic tests have run; WSL is not tested yet).
 
 | | |
 |---|---|
-| Update | `opencode plugin update github:Burocracia-Cero/b0-conuco` |
-| Stay on one version | add `#v0.3.0` to the install line |
-| Remove | `opencode plugin remove github:Burocracia-Cero/b0-conuco` |
+| Update | `opencode plugin update github:Burocracia-Cero/b0-conuco`. If it says "not configured", try again in a few seconds<br>`claude plugin update conuco@b0-conuco` |
+| Go back after a bad release | remove it, and install with `#v0.4.0` at the end of the address. It will not tell you about new versions |
+| Remove | `opencode plugin remove github:Burocracia-Cero/b0-conuco`<br>`claude plugin marketplace remove b0-conuco` |
 | Remove what it saved | `rm -rf ~/.local/state/conuco`, with no loop running |
 | Branches it made | `git branch --list 'ralph/*'`. They are your work, so nothing deletes them for you |
 
 Nothing updates by itself, and nothing else on your computer is changed.
 
+## The bar
+
+Give your repo a task named `check` that runs its quick tests, in the file it already uses: `package.json`, `Makefile`, `justfile` or `mise.toml`.
+
+```json
+"scripts": { "check": "npm run lint && npm test" }
+```
+
+| What happens | What Conuco does |
+|---|---|
+| The agent only answered | Nothing |
+| It changed files and `check` passes | Nothing |
+| `check` fails | Sends it back to fix it, at most three times |
+| It cannot fix it, or it failed before | Once it has seen the failure, the agent may end with `Not proved: ...` and the reason |
+| It insists | Conuco has the last word: `Not proved: ... still fails`. `claude -p` does not print it in plain text |
+| The agent changed the `check` task itself | Does not run it, and tells you to look. It runs again from your next message on |
+| You changed the files, not the agent | Nothing, if you did it between its turns |
+| The repo has no `check` | Says so, once |
+| A branch is about to reach main | Asks once for its proof: a test that failed before for a bug, a review by another agent, and so on |
+
+It runs after every change, so keep it under two minutes. To hold people without Conuco to the same bar, run the same command in CI. On a free GitHub plan, a private repo shows a red check but does not block the merge.
+
+It is **a strong habit, not a wall**. If you interrupt the agent, nothing runs. It knows your `check`, not whether your tests are good, nor whether the agent edited a script that `check` calls.
+
 ## First try
+
+This part and the rest are for OpenCode.
 
 In any git repo with tests:
 
@@ -140,7 +173,7 @@ It is **not a sandbox**. Its shell commands run as you, like in any OpenCode ses
 
 ## What comes next
 
-A queue of tickets that runs at night in a sandbox, merging low-risk work by itself, as extras you turn on. Then the same commands on Claude Code.
+A queue of tickets that runs at night in a sandbox, merging low-risk work by itself, as extras you turn on. Before that: `/conuco` and `/ralph` on Claude Code, and a notice when there is a new version.
 
 ## Develop
 

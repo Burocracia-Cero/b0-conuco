@@ -37,7 +37,8 @@ async function world(t, answer, config = {}, prepare = () => {}) {
   const s = await api("POST", "/session", { location: { directory: repo } })
   const messages = () => api("GET", `/session/${s.id}/context`)
   const until = async (what, f) => { for (let i = 0; i < 160; i++) { const x = await f(); if (x) return x; await new Promise((r) => setTimeout(r, 250)) } throw new Error(`never happened: ${what}\n${JSON.stringify((await messages()).slice(-3)).slice(0, 1500)}\n${logs.slice(-2500)}`) }
-  return { api, repo, home, git, seen, messages, until, command: (name, text) => api("POST", `/session/${s.id}/command`, { name, text }),
+  return { api, repo, home, git, seen, messages, until, prompt: (text) => api("POST", `/session/${s.id}/prompt`, { text }), interrupt: () => api("POST", `/session/${s.id}/interrupt`),
+    command: (name, text) => api("POST", `/session/${s.id}/command`, { name, text }),
     restart: async () => { const gone = new Promise((r) => server.once("exit", r)); process.kill(-server.pid, "SIGKILL"); await gone; boot(); await ready() },
     ended: (n = 1) => until("the end message", async () => (await messages()).filter((m) => m.type === "synthetic" && /has ended/.test(m.text))[n - 1]?.text) }
 }
@@ -299,4 +300,12 @@ test("if the loop's copy would not have Conuco and its limits, nothing starts", 
   assert.equal(w.git("branch", "--list", "ralph/*"), ""); assert.equal(w.git("worktree", "list").split("\n").length, 1)
   w.git("add", ".opencode"); w.git("commit", "-qm", "Share the config"); answer = ""
   await w.command("ralph", "again"); await w.until("the start", () => answer)
+})
+
+test("a session the user stopped is not woken by its check", { skip, timeout: 60_000 }, async (t) => {
+  const w = await world(t, (m) => did(m) ? "Done" : ["shell", { command: "echo x > b.txt" }], { permissions: [{ action: "*", resource: "*", effect: "allow" }] })
+  fs.writeFileSync(path.join(w.repo, "package.json"), '{"scripts":{"check":"touch ../started; sleep 4; exit 1"}}')
+  await w.prompt("go"); await w.until("the check", () => fs.existsSync(path.join(w.repo, "../started"))); await w.interrupt()
+  await new Promise((r) => setTimeout(r, 5500))
+  assert.equal(w.seen.length, 2); assert.ok(!(await w.messages()).some((m) => /check fails/.test(m.text ?? "")))
 })
