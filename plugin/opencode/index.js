@@ -154,7 +154,7 @@ export default {
       options: { codemode: false },
       input: object({
         goal: str("What must be true for the user at the end, in plain words. The reviewer judges against this text"),
-        steps: { type: "array", maxItems: 15, description: "Riskiest first. Each small enough for one round. With resume, [] adds none", items: object({ title: str("The result, not the task"), check: str("Shell command run from the root of the loop's own copy of the repo, so use relative paths. Must fail now and exit 0 when the step is really done. It must test behavior, not that a file exists") }, ["title", "check"]) },
+        steps: { type: "array", maxItems: 15, description: "Riskiest first. Each small enough for one round. With resume, [] adds none", items: object({ title: str("The result, not the task"), check: str("Shell command run from the root of the loop's own copy of the repo, so use relative paths. Must fail now and exit 0 when the step is really done. It must test behavior, not that a file exists"), brief: str("The ticket: what to build, decisions already made, what not to do. Or the absolute path of its file. Only the agent on this step gets it"), after: { type: "array", items: { type: "string" }, description: "Titles of earlier steps it cannot start without. If one of them is set aside, so is this one" } }, ["title", "check"]) },
         check: str("The repo's own checks, such as `npm test`. Must pass now"),
         setup: str("Prepares a new copy of the repo: `npm ci`, or copying a needed .env. Runs again before the review"),
         rounds: { type: "integer", minimum: 1, maximum: LIMITS.maxRounds, description: `Default ${LIMITS.rounds}` },
@@ -229,7 +229,7 @@ export default {
         log, commit, discard, now: Date.now, run: check, stopped: () => loop.stop,
         sleep: async (ms) => { for (const end = Date.now() + ms; Date.now() < end && !loop.stop;) await new Promise((r) => setTimeout(r, 1000)) },
         fresh: async () => { discard(); g("clean", "-ffdxq"); const wrong = await prepare(c, dir, here); return { code: wrong ? 1 : 0, out: wrong } },
-        save: (steps) => fs.writeFileSync(saved, JSON.stringify({ ...c, steps: steps.map(({ title, check }) => ({ title, check })) }, null, 2)),
+        save: (steps) => fs.writeFileSync(saved, JSON.stringify({ ...c, steps: steps.map(({ tries, parked, ...s }) => s) }, null, 2)),
         runAtBase: async (x) => { discard(); g("checkout", "-q", "--detach", c.base); try { return await here(x) } finally { discard() } },
         diff: () => {
           const text = git(wt, "diff", c.base, "HEAD", "--", ".", ...LOCKS), max = 60_000
@@ -283,6 +283,6 @@ Commits:
 ${tryGit(c.root, "log", "--oneline", `${c.base}..${c.branch}`) || "(none)"}
 ${r.wip ? "The last commit is unfinished work.\n" : ""}${r.changedTests?.length ? `Existing tests were changed: ${r.changedTests.join(", ")}\n` : ""}${r.unproved?.length ? `The reviewer also claimed this, with a command that fails, but did not tie it to the goal. Judge each one:\n${r.unproved.map((f) => `- ${f.title}: ${f.command}`).join("\n")}\n` : ""}${r.status === "crashed" ? `Uncommitted work, if any, is in ${path.join(dir, "repo")}\n` : ""}Ledger: ${path.join(dir, "ledger.jsonl")}
 To continue or follow up on this branch: ralph_start with resume "${id}".
-Follow step 8 of playbooks/loop.md in the conuco skill, then the catch-up skill.`
+Follow playbooks/loop.md of the conuco skill from step 8 to its end.`
   },
 }

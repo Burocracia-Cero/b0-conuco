@@ -191,6 +191,20 @@ test("a refused resume keeps the unfinished work", { skip, timeout: 120_000 }, a
   mode = "good"; await w.command("ralph", "resume it"); assert.match(await w.ended(), /Status: done/)
 })
 
+test("a ticket reaches only its own worker, and one that is blocked is set aside", { skip, timeout: 90_000 }, async (t) => {
+  const steps = [{ title: "base", check: "test -f base" }, { title: "top", check: "test -f top", after: ["base"] }, { title: "apart", check: "test -f apart", brief: "TICKET-THREE" }]
+  const w = await world(t, (m) => {
+    if (role(m) === "front") return did(m) ? "ok" : start({ steps })
+    if (role(m) === "reviewer") return '{"blocking":[]}'
+    const text = m.filter((x) => x.role === "user").map((x) => x.text).join("\n")
+    if (/Its check: test -f base/.test(text)) return "BLOCKED: it needs a login"
+    return did(m) ? "ok" : ["shell", { command: text.includes("TICKET-THREE") ? "touch apart && echo x > apart" : "true" }]
+  })
+  await w.command("ralph", "x"); const end = await w.ended()
+  assert.match(end, /Status: needs-you/); assert.match(end, /top \(needs "base"\)/); assert.match(end, /Rounds: 2/)
+  assert.equal(w.git("show", `${branchOf(end)}:apart`), "x")
+})
+
 test("git will not push to a server, however the command is written", { skip, timeout: 90_000 }, async (t) => {
   let said = ""
   const w = await world(t, (m) => {

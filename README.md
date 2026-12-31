@@ -2,7 +2,7 @@
 
 Hand over a goal to your coding agent. Get back a branch that is proved, not a promise.
 
-Conuco is a plugin for [OpenCode](https://opencode.ai). A fresh agent does one step, a program runs the checks, and it repeats until they all pass and another agent cannot break the result.
+Conuco is a plugin for [OpenCode](https://opencode.ai). It takes an idea to a pull request by itself, with the method of [Matt Pocock's skills](https://github.com/mattpocock/skills) and the autonomy of [pstack](https://github.com/cursor/plugins/tree/main/pstack). It asks what only you can answer, once, at the start.
 
 **Early version.** Tried on small test repos, mostly on Linux. Read the diff of a branch before you merge it.
 
@@ -19,7 +19,7 @@ You need OpenCode 2.6.7 or later with a model connected (the free ones run out q
 | | |
 |---|---|
 | Update | `opencode plugin update github:Burocracia-Cero/b0-conuco` |
-| Stay on one version | add `#v0.1.0` to the install line |
+| Stay on one version | add `#v0.2.0` to the install line |
 | Remove | `opencode plugin remove github:Burocracia-Cero/b0-conuco` |
 | Remove what it saved | `rm -rf ~/.local/state/conuco`, with no loop running |
 | Branches it made | `git branch --list 'ralph/*'`. They are your work, so nothing deletes them for you |
@@ -38,16 +38,46 @@ It tells you what will count as done and gives you the chat back. When it ends, 
 
 In a tiny repo this took 49 seconds, with Sonnet in the session and Haiku in the loop. It uses at least three sessions: the one you talk to, one that works and one that reviews. A long one stops at 12 rounds or 2 hours unless you ask for more.
 
+## From an idea to a pull request
+
+`/conuco <goal>` picks where to start and goes on alone:
+
+| Stage | What happens |
+|---|---|
+| **Align** | Looks up the facts, decides what can be undone, and asks you the rest in one round, each with a recommended answer. "Yes to all" is enough |
+| **Spec** and **tickets** | Writes what was agreed, and splits it into thin pieces that can each be tried |
+| **Loop** | A fresh agent for each ticket. A program checks |
+| **Review** | Agents that did not write the code: is it what was asked, does it follow the repo's rules, can they break it |
+| **Ship** | Opens the pull request with the evidence and stays with it until it is green. You merge |
+
+A small goal skips to the work. If you say you are leaving, it does not ask: it takes its own recommendations and lists them as assumed.
+
+You can also ask for one stage or another way of working, in your own words:
+
+```text
+/conuco grill me about this plan
+/conuco the export fails with accents          (a bug: first a command that fails, then the cause)
+/conuco the list takes four seconds            (measures before it changes anything)
+/conuco review this branch
+/conuco split docs/spec.md into tickets and build them
+/conuco show me three versions of the settings page
+/conuco find what makes this codebase hard to change
+/conuco triage the open issues
+/conuco I want to rebuild billing and do not know where to start   (a map of decisions)
+```
+
+If you have Matt Pocock's skills installed, they keep working. Conuco does not use or replace them.
+
 ## Commands
 
 | | |
 |---|---|
-| `/conuco <goal>` | Works with you in the session. Picks a way of working (bug, feature, refactor, prototype...) and proves the result |
+| `/conuco <goal>` | From an idea to a pull request, or any one stage of it |
 | `/ralph <goal>` | Works alone, in the background, until a program says it is done |
 | `/ralph status`, `/ralph stop` | No model involved |
 | `/catch-up` | What changed while you were away and what waits for you |
 
-Two more skills wait until they are needed: `verify-setup` teaches the agent to drive your app like a person, and `correct` turns a repeated mistake into a check.
+Two more skills wait until they are needed: `verify-setup` teaches the agent to drive your app like a person, and `correct` turns a repeated mistake into a check and looks back at a session.
 
 ## How the loop decides
 
@@ -81,4 +111,4 @@ A queue of tickets that runs at night in a sandbox, merging low-risk work by its
 
 `npm test` runs the real OpenCode with a scripted model, in about half a minute. `bash test/install.sh` installs, uses and removes it in an empty home. Neither costs anything. Terms are in [GLOSSARY.md](GLOSSARY.md).
 
-Ideas and text come from pstack, oh-my-claudecode and others: see [CREDITS.md](plugin/CREDITS.md). MIT license.
+Ideas and text come from Matt Pocock's skills, pstack, oh-my-claudecode and others: see [CREDITS.md](plugin/CREDITS.md). MIT license.

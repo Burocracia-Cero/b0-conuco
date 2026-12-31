@@ -3,9 +3,13 @@
 You own a decision, not the code. All of this gets thrown away.
 
 1. Write the question it must answer. No question, no prototype.
-2. Work in a scratch folder outside the repo, with the lightest thing that shows the answer. No tests, no framework, no polish.
-3. For something visual, build two or three clearly different options behind one switch, and include one the user did not ask for.
-4. Look at it: screenshots, timings or output. What you saw is the evidence.
-5. Give your pick, what each option costs, and the path. Say it is throwaway.
+2. Choose the shape:
+   - **Does this logic hold?** One HTML file that opens with a double click. The rules in one pure function or state machine; around it, a button for each action, the whole state always visible, and a few guided cases, also one that should be impossible. Words of the business, so anybody can try it.
+   - **How should it look?** Three versions with a different structure, not another color, inside the real page with real data, behind `?variant=`. Include one the user did not ask for.
+   - **Will it work?** The lightest script in a scratch folder.
+3. No tests, no polish, nothing saved to a real database. One command to start it. The word `prototype` in its name.
+4. Look at it yourself: screenshots, timings, output.
+5. **If it can be measured, decide and go on.** If it is taste, show it with your pick. If the user is not here, take your pick and write it as assumed.
+6. Put the answer in the spec or ticket. Commit the prototype on its own branch, never on main.
 
-Then build the real one with `feature.md`.
+Then build the real one from zero, with the playbook you came from. The pure logic can move over; the rest cannot.

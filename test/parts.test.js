@@ -21,6 +21,17 @@ test("every playbook the front door names exists, and no other", () => {
   assert.deepEqual(fs.readdirSync(path.join(skills, "conuco/playbooks")).sort(), named)
 })
 
+test("the playbooks are short and point only to playbooks that exist", () => {
+  const dir = path.join(skills, "conuco/playbooks"), all = fs.readdirSync(dir)
+  for (const f of [...all.map((x) => path.join(dir, x)), path.join(skills, "conuco/SKILL.md")]) {
+    const text = read(f)
+    assert.ok(text.split(/\s+/).length < 900, f)
+    for (const [, x] of text.matchAll(/`([a-z]+\.md)`/g)) assert.ok(all.includes(x) || x === "worker.md", `${f} points to ${x}`)
+  }
+  const stages = read(skills, "conuco/SKILL.md").match(/^`align`.*$/m)[0].match(/\w+/g)
+  for (const s of stages) assert.ok(all.includes(`${s}.md`), s)
+})
+
 test("no dependencies, and the changelog knows this version", () => {
   const p = JSON.parse(read(root, "package.json"))
   assert.equal(p.dependencies, undefined)
