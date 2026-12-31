@@ -5,7 +5,7 @@ export function fakeModel(answer) {
     let body = ""; req.on("data", (d) => (body += d)); req.on("end", () => {
       const j = JSON.parse(body || "{}"), text = (m) => (typeof m.content === "string" ? m.content : (m.content ?? []).map((p) => p.text ?? "").join("\n"))
       const messages = (j.messages ?? []).map((m) => ({ role: m.role, text: text(m) }))
-      const a = (j.tools ?? []).length ? answer(messages, j.tools.map((t) => t.function.name)) : "a title"
+      const a = (j.tools ?? []).length ? answer(messages, j.tools.map((t) => t.function.name), j.model) : "a title"
       if (a?.status) return res.writeHead(a.status, { "content-type": "application/json" }).end(JSON.stringify({ error: { message: "scripted failure" } }))
       res.writeHead(200, { "content-type": "text/event-stream" })
       const send = (o) => res.write(`data: ${JSON.stringify({ id: "x", object: "chat.completion.chunk", created: 1, model: "m", ...o })}\n\n`)

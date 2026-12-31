@@ -38,7 +38,7 @@ test("seven roles, short, and the front door knows each one", () => {
   for (const f of all) {
     const text = read(dir, f)
     assert.ok(text.split(/\s+/).length < 450, f); assert.match(text, /^files: (read|write)$/m)
-    assert.ok(text.match(/^description: "(.+)"$/m)[1].length < 190, f); assert.ok(door.includes(`\`conuco-${f.slice(0, -3)}\``), f)
+    assert.ok(text.match(/^description: "(.+)"$/m)[1].length < 190, f); assert.ok(door.includes(`\`${text.match(/^name: (.+)$/m)?.[1] ?? `conuco-${f.slice(0, -3)}`}\``), f)
   }
   for (const f of fs.readdirSync(path.join(skills, "conuco/playbooks"))) for (const [, r] of read(skills, "conuco/playbooks", f).matchAll(/`conuco-(\w+)`/g)) assert.ok(all.includes(`${r}.md`), `${f} calls conuco-${r}`)
 })

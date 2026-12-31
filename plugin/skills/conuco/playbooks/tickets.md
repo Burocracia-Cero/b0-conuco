@@ -3,7 +3,7 @@
 You own the order. A ticket is one thing a fresh agent can finish and prove.
 
 1. **Make the change easy first.** If the code needs reshaping, that is the first ticket.
-2. **Cut vertically.** Each ticket is a thin but complete path through every layer, that somebody could try. Never "the database", then "the screen".
+2. **Cut vertically.** Start from the steps of `architect`, if there is a plan. Each ticket is a thin but complete path through every layer, that somebody could try. Never "the database", then "the screen".
 3. **Name what blocks what.** Only real blocks: no ticket waits just because it comes later.
 4. **A wide change is the exception** (renaming something used everywhere). Add the new form next to the old; move the callers in batches, a ticket each, tests green after every one; delete the old form last.
 5. **Write each one** next to the spec, `issues/NN-title.md`, or where `docs/agents/issue-tracker.md` says. Publish to GitHub or another service only if that file says so.

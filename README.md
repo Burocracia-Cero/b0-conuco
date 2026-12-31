@@ -94,7 +94,7 @@ Seven agents, each for something the main session should not do alone:
 | Agent | What it does | Files |
 |---|---|---|
 | `conuco-scout` | Finds facts in the code, its history, official docs or data, with sources | reads |
-| `conuco-architect` | Designs the shape before it is built, and checks the structure of finished code | reads |
+| `architect` | Makes the plan before building: shape, order and risks. Checks the structure of finished code | reads |
 | `conuco-critic` | Attacks the plan before it is built | reads |
 | `conuco-worker` | Builds one ticket, test first | writes |
 | `conuco-reviewer` | Judges finished code through one lens: spec, standards, break it, speed or docs | reads |
@@ -111,7 +111,20 @@ By default everything uses your session's model. To set one for each role, edit 
 { "plugins": [{ "package": "github:Burocracia-Cero/b0-conuco", "options": { "worker": "provider/model", "reviewer": "provider/model", "scout": "provider/cheap-model" } }] }
 ```
 
-The roles are `scout`, `architect`, `critic`, `worker`, `reviewer`, `security` and `tester`. `worker` and `reviewer` are also the ones of the loop. A cheap worker with a strong session model works well: the session writes the checks, and those are what matter.
+The roles are `scout`, `architect`, `critic`, `worker`, `reviewer`, `security` and `tester`. `worker` and `reviewer` are also the ones of the loop. Add `-hard` to a role for its difficult cases: what cannot be undone, or touches login, money, personal data or secrets. The effort goes after `#`. For example, with Claude:
+
+```json
+"options": {
+  "architect": "claude-agent/opus#high",   "architect-hard": "claude-agent/opus#xhigh",
+  "security":  "claude-agent/opus#high",   "security-hard":  "claude-agent/opus#xhigh",
+  "critic":    "claude-agent/opus#high",
+  "reviewer":  "claude-agent/sonnet#high", "reviewer-hard":  "claude-agent/opus#high",
+  "worker":    "claude-agent/sonnet#medium",
+  "scout":     "claude-agent/haiku",       "tester":         "claude-agent/haiku"
+}
+```
+
+Spend where a mistake is expensive and few words are read: the plan, the attack on the plan, and security. A cheap worker with a strong session model works well: the session writes the checks, and those are what matter.
 
 ## What it may do on your computer
 

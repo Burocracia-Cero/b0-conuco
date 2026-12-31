@@ -9,7 +9,7 @@ You own the verdict on a change: this branch, a pull request, or the work since 
 |---|---|
 | It touches login, permissions, money, personal data, secrets, outside input or dependencies | `conuco-security` |
 | There is something to see or use | `conuco-tester` |
-| New modules or a shared interface changed | `conuco-architect`, for its structure |
+| New modules or a shared interface changed | `architect`, for its structure |
 | Loops over data, queries, rendering | the lens **speed** |
 | Commands, options, files or names changed | the lens **docs** |
 

@@ -4,8 +4,9 @@
 //   /ralph status | stop        no model involved
 //   /catch-up                   what changed and what waits for the user
 //   tool ralph_start            what the model calls once the checks are written
-// plus the skills in ../skills and the agents in ../agents, as conuco-<role>.
-// Options: a model for each role, { worker, reviewer, scout, architect, critic, security, tester }, as "provider/model" or "provider/model#variant".
+// plus the skills in ../skills and the agents in ../agents: architect and conuco-<role>.
+// Options: a model for each role, { worker, reviewer, scout, architect, critic, security, tester }, and the
+// same with "-hard" for the difficult cases, as "provider/model" or "provider/model#variant".
 import { execFileSync, spawn } from "node:child_process"
 import crypto from "node:crypto"
 import fs from "node:fs"
@@ -96,10 +97,11 @@ export default {
 
     const rules = fs.readFileSync(path.join(AGENTS, "_rules.md"), "utf8"), readers = new Set(), helpers = new Set()
     const roles = fs.readdirSync(AGENTS).filter((f) => !f.startsWith("_")).map((f) => ({ role: f.slice(0, -3), ...front(fs.readFileSync(path.join(AGENTS, f), "utf8")) }))
-    for (const { role, get } of roles) { helpers.add(`conuco-${role}`); if (get("files") === "read") readers.add(`conuco-${role}`) }
+    const byID = new Map(roles.map((r) => [r.get("name") ?? `conuco-${r.role}`, r]))
+    for (const [id, { get }] of byID) { helpers.add(id); if (get("files") === "read") readers.add(id) }
     // OpenCode applies the user's own config after this, so their models and their denies win.
     await ctx.agent.transform((editor) => {
-      for (const { role, get, body } of roles) editor.update(`conuco-${role}`, (a) => {
+      for (const [id, { role, get, body }] of byID) editor.update(id, (a) => {
         Object.assign(a, { description: get("description"), mode: "subagent", system: `${body}\n\n${rules}`, ...(ctx.options[role] && { model: model(ctx.options[role]) }) })
         for (const action of ["question", "subagent", "ralph_start", ...(get("files") === "read" ? ["edit"] : [])]) a.permissions.push({ action, resource: "*", effect: "deny" })
       })
@@ -115,6 +117,9 @@ export default {
       if (readers.has(e.agent) && EDITORS.has(e.tool)) throw new Error("Permission denied: this role reads and runs, but does not change files")
       if (helpers.has(e.agent) && e.tool === "ralph_start") throw new Error("Permission denied: a helper does not start loops")
       if (helpers.has(e.agent) && e.tool === "shell" && /\bgit\b[^;&|\n]*\bpush\b|\bgh\s+(pr\s+(create|merge|comment|review|close)|issue\s+(create|comment|close)|release)\b/.test(e.input?.command ?? "")) throw new Error("Permission denied: a helper does not publish. Report it, and the agent that called you decides")
+      // A difficult case, marked by the caller, gets the stronger model or effort that the user set for that role.
+      const hard = e.tool === "subagent" && !e.input?.model && !e.input?.sessionID && /^\s*\[hard\]/i.test(e.input?.prompt ?? "") && ctx.options[`${byID.get(e.input.agent)?.role}-hard`]
+      if (hard) e.input = { ...e.input, model: hard }
       const wt = shared.sessions.get(e.sessionID); if (!wt) return
       if (e.tool === "shell") e.input = { ...e.input, background: false, timeout: 600_000 }
       if (!EDITORS.has(e.tool)) return

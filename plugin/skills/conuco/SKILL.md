@@ -65,13 +65,14 @@ The user is asked once, in `align`, and gets the result in `ship`. If they asked
 | Helper | For |
 |---|---|
 | `conuco-scout` | Facts from the code, history, docs or data |
-| `conuco-architect` | The shape of something new or shared, before building it. The structure of finished code |
+| `architect` | The plan: shape, order and risks, before building. The structure of finished code |
 | `conuco-critic` | Attacking a plan before it is built |
 | `conuco-worker` | Building one ticket or fix |
 | `conuco-reviewer` | Judging finished code, one lens each |
 | `conuco-security` | The same, when it touches login, permissions, money, personal data, secrets or dependencies |
 | `conuco-tester` | Using the app, or running noisy tests |
 
+- Start the brief with `[hard]` when a mistake would be expensive: it cannot be undone, or it touches login, permissions, money, personal data or secrets. Also when a first answer was not good enough. The user may have set a stronger model for those cases. Not for the rest: it costs more.
 - Two helpers never write in the same folder. Give each its own worktree.
 - A fix or a retry goes to a fresh helper with the original brief and the last report.
 - Check a helper's result yourself: the diff and the check, not its summary.
