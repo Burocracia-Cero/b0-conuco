@@ -4,7 +4,7 @@ Hand over a goal to your coding agent. Get back a branch that is proved, not a p
 
 Conuco is a plugin for [OpenCode](https://opencode.ai). A fresh agent does one step, a program runs the checks, and it repeats until they all pass and another agent cannot break the result.
 
-**Early version.** Tried on small test repos, on Linux. Read the diff of a branch before you merge it.
+**Early version.** Tried on small test repos, mostly on Linux. Read the diff of a branch before you merge it.
 
 ## Install
 
@@ -14,7 +14,7 @@ opencode plugin add github:Burocracia-Cero/b0-conuco
 
 Restart OpenCode and type `/ralph status`. If it answers "No loop is running", it works.
 
-You need OpenCode 2.6.7 or later with a model connected (the free ones run out quickly), `git` with your name and email set, and Linux, macOS or WSL (macOS and WSL are not tested yet).
+You need OpenCode 2.6.7 or later with a model connected (the free ones run out quickly), `git` with your name and email set, and Linux, macOS or WSL (on macOS only the automatic tests have run; WSL is not tested yet).
 
 | | |
 |---|---|
