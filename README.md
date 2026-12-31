@@ -146,6 +146,6 @@ A queue of tickets that runs at night in a sandbox, merging low-risk work by its
 
 `npm test` runs the real OpenCode with a scripted model, in about a minute. `bash test/install.sh` installs, uses and removes it in an empty home. Neither costs anything. Terms are in [GLOSSARY.md](GLOSSARY.md).
 
-`node scripts/vendor.mjs` brings the skills of other authors again, at the commit in `plugin/vendor/sources.json`.
+`node scripts/vendor.mjs` brings the skills of other authors again, at the commit in `plugin/vendor/sources.json`. With `--check` it changes nothing and lists the newer commits of each source that touch the skills we copy.
 
 Ideas and text come from Matt Pocock's skills, pstack, ponytail, humanizer, super-board, oh-my-claudecode and others: see [CREDITS.md](plugin/CREDITS.md). MIT license.

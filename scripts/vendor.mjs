@@ -1,4 +1,5 @@
 // Copies the skills of other authors into plugin/vendor, word for word, at the commit in sources.json.
+// `--check` only says which newer commits touch what is copied, and writes nothing here.
 // To update one: change its commit, run `node scripts/vendor.mjs`, read the diff, and check playbooks/autopilot.md against it.
 import { execFileSync } from "node:child_process"
 import crypto from "node:crypto"
@@ -11,18 +12,38 @@ const files = (dir) => fs.readdirSync(dir, { recursive: true, withFileTypes: tru
 /** One fingerprint for a whole folder, so a test sees any change to a copied text. */
 export const print = (dir) => { const h = crypto.createHash("sha256"); for (const f of files(dir)) h.update(`${f}\0`).update(fs.readFileSync(path.join(dir, f))); return h.digest("hex").slice(0, 16) }
 
+/** The commits of the default branch since the pinned one that touch a skill we copy, or could: a new one in a `from` folder counts. */
+function newer(s) {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "conuco-check-")), git = (...a) => execFileSync("git", a, { encoding: "utf8", stdio: "pipe" })
+  try {
+    git("clone", "-q", "--bare", "--filter=blob:none", s.repo, tmp) // history only, no file contents
+    const paths = s.from.flatMap((from) => (s.only ? s.only.map((id) => `${from}/${id}`) : [`:(glob)${from}/*/**`]))
+    return git("-C", tmp, "log", "--format=%h %cs %s", `${s.commit}..HEAD`, "--", ...paths).split("\n").filter(Boolean)
+  } finally { fs.rmSync(tmp, { recursive: true, force: true }) }
+}
+
 if (process.argv[1] === import.meta.filename) {
+  const args = process.argv.slice(2).join(" ")
+  if (args && args !== "--check") { console.error("Usage: node scripts/vendor.mjs [--check]"); process.exit(1) } // a typo must not copy
   const sources = JSON.parse(fs.readFileSync(file, "utf8"))
-  for (const [name, s] of Object.entries(sources)) {
-    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "conuco-vendor-")), git = (...a) => execFileSync("git", ["-C", tmp, ...a], { stdio: ["ignore", "ignore", "inherit"] })
+  if (args) for (const [name, s] of Object.entries(sources)) {
     try {
-      execFileSync("git", ["clone", "-q", s.repo, tmp], { stdio: "inherit" }); git("checkout", "-q", s.commit)
-      const out = path.join(root, name); fs.rmSync(out, { recursive: true, force: true }); fs.mkdirSync(out)
-      fs.copyFileSync(path.join(tmp, "LICENSE"), path.join(out, "LICENSE"))
-      for (const from of s.from) for (const id of fs.readdirSync(path.join(tmp, from)))
-        if (fs.existsSync(path.join(tmp, from, id, "SKILL.md")) && (!s.only || s.only.includes(id))) fs.cpSync(path.join(tmp, from, id), path.join(out, id), { recursive: true })
-      s.print = print(out); console.log(name, s.commit, fs.readdirSync(out).length - 1, "skills")
-    } finally { fs.rmSync(tmp, { recursive: true, force: true }) }
+      const found = newer(s)
+      console.log(found.length ? `${name}: ${found.length} newer commit${found.length > 1 ? "s" : ""} since ${s.commit}\n  ${found.join("\n  ")}` : `${name}: nothing new for our skills since ${s.commit}`)
+    } catch (e) { process.exitCode = 1; console.error(`${name}: could not check. ${e.stderr?.trim() || e.message}`) }
   }
-  fs.writeFileSync(file, JSON.stringify(sources, null, 2) + "\n")
+  else {
+    for (const [name, s] of Object.entries(sources)) {
+      const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "conuco-vendor-")), git = (...a) => execFileSync("git", ["-C", tmp, ...a], { stdio: ["ignore", "ignore", "inherit"] })
+      try {
+        execFileSync("git", ["clone", "-q", s.repo, tmp], { stdio: "inherit" }); git("checkout", "-q", s.commit)
+        const out = path.join(root, name); fs.rmSync(out, { recursive: true, force: true }); fs.mkdirSync(out)
+        fs.copyFileSync(path.join(tmp, "LICENSE"), path.join(out, "LICENSE"))
+        for (const from of s.from) for (const id of fs.readdirSync(path.join(tmp, from)))
+          if (fs.existsSync(path.join(tmp, from, id, "SKILL.md")) && (!s.only || s.only.includes(id))) fs.cpSync(path.join(tmp, from, id), path.join(out, id), { recursive: true })
+        s.print = print(out); console.log(name, s.commit, fs.readdirSync(out).length - 1, "skills")
+      } finally { fs.rmSync(tmp, { recursive: true, force: true }) }
+    }
+    fs.writeFileSync(file, JSON.stringify(sources, null, 2) + "\n")
+  }
 }
