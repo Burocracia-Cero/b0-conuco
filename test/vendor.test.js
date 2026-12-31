@@ -16,7 +16,7 @@ function world(t) {
     const at = path.join(dir, name), git = (...a) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", "-C", at, ...a], { encoding: "utf8" }).trim()
     fs.mkdirSync(at); git("init", "-q", "-b", "main")
     const commit = (file, subject) => { const f = path.join(at, file); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.appendFileSync(f, `${subject}\n`); git("add", "."); git("commit", "-qm", subject); return git("rev-parse", "--short", "HEAD") }
-    return { repo: pathToFileURL(at).href, commit }
+    return { repo: pathToFileURL(at).href, commit, git }
   }
   const run = (sources, ...args) => {
     fs.writeFileSync(list, JSON.stringify(sources))
@@ -57,4 +57,32 @@ test("a mistyped option copies nothing", (t) => {
   const w = world(t), r = w.run({ x: { repo: "file:///nowhere", commit: "0000000", from: ["skills"] } }, "--chek")
   assert.equal(r.status, 1)
   assert.match(r.stderr, /--check/)
+})
+
+test("--check prints upstream subjects without control or hidden characters", (t) => {
+  const w = world(t), up = w.upstream("up"), pinned = up.commit("skills/a/SKILL.md", "start")
+  up.commit("skills/a/SKILL.md", "fix\rfake: nothing new\x1b[2K\u202e" + "x".repeat(500))
+  const r = w.run({ up: { repo: up.repo, commit: pinned, from: ["skills"] } }, "--check")
+  assert.doesNotMatch(r.stdout, /[\r\x1b\u202e]/)
+  assert.ok(r.stdout.split("\n").every((line) => line.length < 250))
+})
+
+test("--check sees a merge that takes back a pinned change", (t) => {
+  const w = world(t), up = w.upstream("up")
+  up.commit("skills/a/SKILL.md", "start"); up.git("branch", "old")
+  const pinned = up.commit("skills/a/SKILL.md", "pinned change")
+  up.git("switch", "-q", "old"); up.commit("other.txt", "unrelated"); up.git("switch", "-q", "main")
+  up.git("merge", "-q", "--no-ff", "--no-commit", "old"); up.git("checkout", "old", "--", "skills"); up.git("commit", "-qm", "merge that takes the old skills")
+  const r = w.run({ up: { repo: up.repo, commit: pinned, from: ["skills"] } }, "--check")
+  assert.match(r.stdout, /merge that takes the old skills/)
+})
+
+test("--check does not call a rewritten history current", (t) => {
+  const w = world(t), up = w.upstream("up")
+  up.commit("skills/a/SKILL.md", "start")
+  const pinned = up.commit("skills/a/SKILL.md", "later removed"); up.git("tag", "v1"); up.git("reset", "-q", "--hard", "HEAD~1")
+  const r = w.run({ up: { repo: up.repo, commit: pinned, from: ["skills"] } }, "--check")
+  assert.equal(r.status, 1)
+  assert.match(r.stderr, /^up: could not check.*no longer on the default branch/m)
+  assert.doesNotMatch(r.stdout, /nothing new/)
 })
