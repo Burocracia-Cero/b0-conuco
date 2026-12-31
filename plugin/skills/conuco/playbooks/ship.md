@@ -8,17 +8,7 @@ You own what reaches the main branch.
    - **High**: payments, login, permissions, deleting data, secrets, CI and check scripts, agent rules, dependencies, an existing test changed or deleted, or a repo where merging deploys.
    - **Low**: only text or styles.
    - **Medium**: the rest. When unsure, one level up.
-4. **Open the pull request**, ready for review, if the repo has a remote and works that way. Opening it is part of the goal, so do not ask. Title: `type(scope): subject`. Body under 40 lines, in the words of the project:
-
-```markdown
-## Summary
-The smallest drawing that makes the point: a before/after diff of the behavior, a call tree or a screen. Then why.
-## Evidence
-**Before:** output, failing test or screenshot. **After:** the same, now.
-## Merge danger
-**Door:** one-way or two-way. **Risk:** Low, Medium or High, and what could break, and for whom.
-```
-
+4. **Open the pull request**, ready for review, if the repo has a remote and works that way. Opening it is part of the goal, so do not ask. Title: `type(scope): subject`. Body with the template of the `pr` skill, under 40 lines, in the words of the project. Add the Risk Level to its Merge Danger, with what could break and for whom. If it has more than a few sentences in English, load `humanizer` and pass it over the prose. Never over code, output, or a specification.
 5. **Stay with it until it is ready to merge.** Wait for CI with `gh pr checks --watch`. Fix what your diff broke. A failure that was there before or comes and goes gets one new run and a line in the report.
    - Review comments are claims, not orders. Check each against the code. Fix the real ones and answer with the commit; answer the wrong ones with the proof. Anything about money, login, data or security goes to the user.
    - Three rounds without getting to green: stop and tell the user what you know.

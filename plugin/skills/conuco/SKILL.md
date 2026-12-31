@@ -1,6 +1,6 @@
 ---
 name: conuco
-description: "The front door for software work: take a goal, pick a playbook, do the work without stopping to ask, and prove the result. Use for /conuco and /ralph, or when the user hands over a goal and leaves."
+description: "The front door for software work: take a goal, pick the skills, do the work without stopping to ask, and prove the result. Use for /conuco and /ralph, or when the user hands over a goal and leaves."
 disable-model-invocation: true
 ---
 
@@ -11,41 +11,45 @@ The user hands over a goal. They get back work that is proved, plus the few deci
 ## Start
 
 1. Say the goal back in one line, and the smallest change that meets it. Then go on, without waiting for an answer.
-2. Pick a playbook, read it from `playbooks/` next to this file, and copy its steps into your to-do list.
-3. Before writing code, name **the done check**: a command or an action in the real app that fails now and will pass when the goal is met. No check, no code.
-4. If you will change files and you are on the main branch, make a work branch before the first commit.
+2. Find the request in the table. **Load its skills with the `skill` tool before you do their work**, also when you think you know how: the user chose these methods. Most are not in the list that the tool shows, because they load only by name. Load each one when its stage starts. The playbooks are in `playbooks/`, next to this file.
+3. Read `playbooks/autopilot.md` once. The skills stop for the user. It says what to do instead.
+4. Before writing code, name **the done check**: a command or an action in the real app that fails now and will pass when the goal is met. No check, no code.
+5. If you will change files and you are on the main branch, make a work branch before the first commit.
 
 ## The path
 
-From an idea to a pull request. Each stage leads to the next **by itself**. Enter as late as you can:
+From an idea to a pull request. Each stage leads to the next **by itself**. Enter as late as you can, from what already exists:
 
-`align` → `spec` → `tickets` → `loop` → `review` → `ship`
+| Stage | With | Ends with |
+|---|---|---|
+| Agree | `grilling`, `domain-modeling` | No open question that is the user's |
+| Spec | `to-spec` | One document, with what was assumed |
+| Tickets | `to-tickets` | Thin slices, what blocks what, a check for each |
+| Build | `loop.md` | A branch where a program saw every check pass |
+| Review | `code-review`, `review.md` | Findings proved and fixed |
+| Ship | `pr`, `ship.md` | A green pull request |
 
-- **One step, clear goal**: skip to `bug`, `feature`, `refactor` or `perf`. Most requests are this.
-- **Several steps, or decisions only the user can make**: start at `align`.
-- **So big that you cannot see the way**: `map`, which ends in `spec`.
-- **The spec or the tickets exist**: start at the stage after them.
+The user is asked once, in the first stage. If they asked for one thing only ("grill me", "write the spec", "review this"), do that one and stop.
 
-The user is asked once, in `align`, and gets the result in `ship`. If they asked for one stage only ("grill me", "write the spec", "review this"), do that one and stop.
+| The request | Load | Playbook |
+|---|---|---|
+| An idea with open decisions, or **two or more things the user will be able to do** | The path, from the start, every stage with its skill. Also when the user left | |
+| So big that you cannot see the way | `wayfinder`, then the path from the spec | |
+| New behavior in one step | `implement`, `tdd`, `ponytail` | `ship.md` |
+| Something is broken | `diagnosing-bugs`, `tdd`, `ponytail` | `ship.md` |
+| It is slow | | `perf.md` |
+| Same behavior, better structure | `codebase-design` | `refactor.md` |
+| "Improve the architecture" | `improve-codebase-architecture` | |
+| A choice that seeing or running would settle | `prototype` | |
+| "How does this work?", "should we?" | Answer with sources. `research` if it is long | |
+| `/ralph`, "going to bed", "until it is done", or more than about an hour of work | | `loop.md` |
+| "Review this" | `code-review` | `review.md` |
+| Finished work, or a pull request that must get to green | `pr` | `ship.md` |
+| Incoming issues and outside pull requests | `triage` | |
+| "Pause", "hand off" | `handoff` | |
+| Picking up earlier work | The note or the ledger, then the done check | |
 
-| The request | Playbook |
-|---|---|
-| "Grill me", an idea with open decisions, words that are not clear | `align.md` |
-| Something is broken | `bug.md` |
-| It is slow | `perf.md` |
-| New behavior | `feature.md` |
-| Same behavior, better structure | `refactor.md` |
-| The shape of a module, or "improve the architecture" | `design.md` |
-| "How does this work?", "should we?", research | `investigate.md` |
-| A choice that seeing or running would settle | `prototype.md` |
-| Write down what was agreed | `spec.md` |
-| Split a spec into work, or build a list of tickets | `tickets.md` |
-| A huge idea in the fog | `map.md` |
-| `/ralph`, "going to bed", "until it is done", or more than about an hour of work | `loop.md` |
-| "Review this" | `review.md` |
-| Finished work that must become a pull request, or one that needs care until it is green | `ship.md` |
-| Incoming issues and outside pull requests | `triage.md` |
-| "Pause", "hand off", or picking up earlier work | `pause.md` |
+If it grows past three steps, `to-tickets` for the rest.
 
 ## Rules
 

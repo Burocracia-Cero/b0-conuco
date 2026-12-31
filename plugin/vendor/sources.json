@@ -1,0 +1,35 @@
+{
+  "matt": {
+    "repo": "https://github.com/mattpocock/skills",
+    "commit": "558baad",
+    "from": [
+      "skills/engineering",
+      "skills/productivity"
+    ],
+    "print": "d45887963bef2efa"
+  },
+  "ponytail": {
+    "repo": "https://github.com/DietrichGebert/ponytail",
+    "commit": "c018488",
+    "from": [
+      "skills"
+    ],
+    "only": [
+      "ponytail"
+    ],
+    "quiet": true,
+    "print": "faef44b06739ed25"
+  },
+  "humanizer": {
+    "repo": "https://github.com/blader/humanizer",
+    "commit": "4440bf2",
+    "from": [
+      "skills"
+    ],
+    "only": [
+      "humanizer"
+    ],
+    "quiet": true,
+    "print": "efbc8e407c37189d"
+  }
+}

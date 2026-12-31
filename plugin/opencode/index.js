@@ -3,8 +3,9 @@
 //   /ralph <goal>               agree on checks, then loop in the background until a program says it is done
 //   /ralph status | stop        no model involved
 //   /catch-up                   what changed and what waits for the user
+//   /grilling, /to-spec, ...    each skill by itself, as its author wrote it
 //   tool ralph_start            what the model calls once the checks are written
-// plus the skills in ../skills and the agents in ../agents: architect and conuco-<role>.
+// plus the skills in ../skills, those of other authors in ../vendor, and the agents in ../agents: architect and conuco-<role>.
 // Options: a model for each role, { worker, reviewer, scout, architect, critic, security, tester }, and the
 // same with "-hard" for the difficult cases, as "provider/model" or "provider/model#variant".
 import { execFileSync, spawn } from "node:child_process"
@@ -15,9 +16,12 @@ import path from "node:path"
 import { ralph, preflight, ProviderError, LIMITS } from "../ralph.js"
 
 const STATE = path.join(process.env.XDG_STATE_HOME || path.join(os.homedir(), ".local/state"), "conuco/ralph")
-const SKILLS = path.join(import.meta.dirname, "../skills"), AGENTS = path.join(import.meta.dirname, "../agents")
+const SKILLS = path.join(import.meta.dirname, "../skills"), AGENTS = path.join(import.meta.dirname, "../agents"), VENDOR = path.join(import.meta.dirname, "../vendor")
+// Skills that interview a person or start a whole piece of work. A helper or a loop has nobody to answer.
+const TALK = new Set(["conuco", "ask-matt", "grilling", "grill-me", "grill-with-docs", "handoff", "implement-spec", "improve-codebase-architecture", "retro", "setup-matt-pocock-skills", "teach", "to-questionnaire", "to-spec", "to-tickets", "triage", "wait-what", "wayfinder"])
+const USUAL = ["tdd", "ponytail"] // what a step of a loop loads if it names nothing
 // OpenCode loads one copy of a plugin per folder, and a loop's sessions live in another folder than the one that started them.
-const shared = (globalThis[Symbol.for("conuco.ralph")] ??= { loops: new Map(), sessions: new Map() })
+const shared = (globalThis[Symbol.for("conuco.ralph")] ??= { loops: new Map(), sessions: new Map(), active: new Map() })
 
 const TESTS = /(^|\/)(tests?|__tests__|specs?|e2e|cypress|__snapshots__)\/|(^|\/)(test_[^/]*|conftest)\.py$|_test\.\w+$|[._-](test|spec|cy)\.\w+$|\.snap$/
 const LOCKS = ["package-lock.json", "pnpm-lock.yaml", "yarn.lock", "bun.lock", "*.lock", "go.sum"].map((x) => `:(exclude,glob)**/${x}`)
@@ -25,7 +29,12 @@ const FATAL = /auth|credential|no-route|not-?found|unavailable: |invalid api key
 const RETRY = /limit|quota|overload|rate|timeout|temporar|network|socket|fetch|ENOTFOUND|EAI_AGAIN|ECONN/i
 
 const model = (s) => { const [ref, variant] = String(s).split("#"), i = ref.indexOf("/"); return { providerID: ref.slice(0, i), id: ref.slice(i + 1), ...(variant && { variant }) } }
-const front = (text) => { const m = text.match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/); return { body: m[2].trim(), get: (k) => m[1].match(new RegExp(`^${k}:\\s*(.+)$`, "m"))?.[1].replace(/^"|"$/g, "") } }
+/** The header of a skill. A value can be on its line, in quotes, or folded over the indented lines below. */
+const front = (text) => {
+  const m = text.match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/)
+  const get = (k) => { const v = m[1].match(new RegExp(`^${k}:[ \\t]*(.*(?:\\n[ \\t]+.*)*)$`, "m"))?.[1]; return v?.replace(/^[>|]-?\n/, "").replace(/\s*\n\s*/g, " ").trim().replace(/^"([\s\S]*)"$/, (_, x) => x.replaceAll('\\"', '"')) }
+  return { body: m[2].trim(), get }
+}
 const git = (cwd, ...a) => execFileSync("git", ["-c", "commit.gpgsign=false", "-c", "advice.detachedHead=false", "-c", "core.quotePath=false", "-C", cwd, ...a], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 256e6 }).trim()
 const tryGit = (...a) => { try { return git(...a) } catch { return null } }
 /** Git inside a loop's copy. What the setup left there is ignored, next to the user's own ignore rules. */
@@ -87,13 +96,14 @@ const checker = (dir, exec) => async (x) => {
 export default {
   id: "conuco",
   async setup(ctx) {
-    const names = fs.readdirSync(SKILLS).filter((n) => fs.existsSync(path.join(SKILLS, n, "SKILL.md")))
-    await ctx.skill.transform((editor) => {
-      for (const id of names) {
-        const file = path.join(SKILLS, id, "SKILL.md"), f = front(fs.readFileSync(file, "utf8"))
-        editor.add({ id, name: f.get("name") ?? id, description: f.get("description"), path: file, content: f.body })
-      }
-    })
+    // OpenCode adds the user's own skills after these, so one of theirs with the same name wins.
+    const sources = JSON.parse(fs.readFileSync(path.join(VENDOR, "sources.json"), "utf8"))
+    const packs = [{ dir: SKILLS }, ...Object.entries(sources).map(([name, s]) => ({ dir: path.join(VENDOR, name), quiet: s.quiet }))]
+    const skills = packs.flatMap(({ dir, quiet }) => fs.readdirSync(dir).filter((id) => fs.existsSync(path.join(dir, id, "SKILL.md"))).map((id) => {
+      const file = path.join(dir, id, "SKILL.md"), f = front(fs.readFileSync(file, "utf8"))
+      return { id, name: f.get("name") ?? id, description: f.get("description"), path: file, content: f.body, ...((quiet || f.get("disable-model-invocation") === "true") && { autoinvoke: false }) }
+    }))
+    await ctx.skill.transform((editor) => { for (const s of skills) editor.add({ ...s }) })
 
     const rules = fs.readFileSync(path.join(AGENTS, "_rules.md"), "utf8"), readers = new Set(), helpers = new Set()
     const roles = fs.readdirSync(AGENTS).filter((f) => !f.startsWith("_")).map((f) => ({ role: f.slice(0, -3), ...front(fs.readFileSync(path.join(AGENTS, f), "utf8")) }))
@@ -117,6 +127,7 @@ export default {
       if (readers.has(e.agent) && EDITORS.has(e.tool)) throw new Error("Permission denied: this role reads and runs, but does not change files")
       if (helpers.has(e.agent) && e.tool === "ralph_start") throw new Error("Permission denied: a helper does not start loops")
       if (helpers.has(e.agent) && e.tool === "shell" && /\bgit\b[^;&|\n]*\bpush\b|\bgh\s+(pr\s+(create|merge|comment|review|close)|issue\s+(create|comment|close)|release)\b/.test(e.input?.command ?? "")) throw new Error("Permission denied: a helper does not publish. Report it, and the agent that called you decides")
+      if ((helpers.has(e.agent) || shared.sessions.has(e.sessionID)) && e.tool === "skill" && TALK.has(e.input?.id)) throw new Error(`Permission denied: ${e.input.id} needs a person, and nobody is here to answer. Work from your brief`)
       // A difficult case, marked by the caller, gets the stronger model or effort that the user set for that role.
       const hard = e.tool === "subagent" && !e.input?.model && !e.input?.sessionID && /^\s*\[hard\]/i.test(e.input?.prompt ?? "") && ctx.options[`${byID.get(e.input.agent)?.role}-hard`]
       if (hard) e.input = { ...e.input, model: hard }
@@ -148,6 +159,8 @@ export default {
 
     const ask = (skill, text) => ({ sessionID, prompt, delivery }) => ctx.session.prompt({ ...prompt, sessionID, delivery, skills: [...(prompt.skills ?? []), { id: skill }], text: text(prompt.text.trim()) })
     await ctx.command.transform((editor) => {
+      // OpenCode does not list skills under "/". A command of the user with the same name is added later and wins.
+      for (const s of skills) if (!["conuco", "catch-up"].includes(s.id)) editor.add({ name: s.id, description: s.description, execute: ask(s.id, (t) => t || `Use the ${s.id} skill.`) })
       editor.add({ name: "conuco", description: "Hand over a goal: Conuco picks the way to work and proves the result", execute: ask("conuco", (t) => `Work on this the Conuco way: ${t || "ask me for the goal in one line"}`) })
       editor.add({ name: "catch-up", description: "What changed while you were away and what waits for you", execute: ask("catch-up", (t) => `Catch me up. ${t}`) })
       editor.add({
@@ -175,7 +188,7 @@ export default {
       options: { codemode: false },
       input: object({
         goal: str("What must be true for the user at the end, in plain words. The reviewer judges against this text"),
-        steps: { type: "array", maxItems: 15, description: "Riskiest first. Each small enough for one round. With resume, [] adds none", items: object({ title: str("The result, not the task"), check: str("Shell command run from the root of the loop's own copy of the repo, so use relative paths. Must fail now and exit 0 when the step is really done. It must test behavior, not that a file exists"), brief: str("The ticket: what to build, decisions already made, what not to do. Or the absolute path of its file. Only the agent on this step gets it"), after: { type: "array", items: { type: "string" }, description: "Titles of earlier steps it cannot start without. If one of them is set aside, so is this one" } }, ["title", "check"]) },
+        steps: { type: "array", maxItems: 15, description: "Riskiest first. Each small enough for one round. With resume, [] adds none", items: object({ title: str("The result, not the task"), check: str("Shell command run from the root of the loop's own copy of the repo, so use relative paths. Must fail now and exit 0 when the step is really done. It must test behavior, not that a file exists"), brief: str("The ticket: what to build, decisions already made, what not to do. Or the absolute path of its file. Only the agent on this step gets it"), after: { type: "array", items: { type: "string" }, description: "Titles of earlier steps it cannot start without. If one of them is set aside, so is this one" }, skills: { type: "array", items: { type: "string" }, description: `Skills its agent loads first. Default: ${USUAL.join(", ")}. [] for none` } }, ["title", "check"]) },
         check: str("The repo's own checks, such as `npm test`. Must pass now"),
         setup: str("Prepares a new copy of the repo: `npm ci`, or copying a needed .env. Runs again before the review"),
         rounds: { type: "integer", minimum: 1, maximum: LIMITS.maxRounds, description: `Default ${LIMITS.rounds}` },
@@ -209,6 +222,17 @@ export default {
         const undo = () => { if (had) return; tryGit(c.root, "worktree", "remove", "--force", wt); if (!input.resume) { tryGit(c.root, "branch", "-D", c.branch); fs.rmSync(dir, { recursive: true, force: true }) } }
         try { if (!had) { git(c.root, "worktree", "prune"); git(c.root, "worktree", "add", "-q", ...(input.resume ? [wt, c.branch] : ["-b", c.branch, wt, c.base])) } }
         catch (e) { undo(); return no(`git could not make the loop's copy: ${String(e.stderr || e.message).slice(0, 300)}`) }
+        // The limits work only where this plugin is loaded. Asking for an agent makes OpenCode load a folder (2.6.7), though that first answer is an error.
+        const spot = fs.realpathSync(wt)
+        await ctx.agent.get({ agentID: "build", location: { directory: wt } }).catch(() => {})
+        for (let i = 0; i < 60 && !shared.active.has(spot); i++) await new Promise((r) => setTimeout(r, 250))
+        if (!shared.active.has(spot)) { undo(); return no("Conuco is not active in the loop's copy of the repo, so its limits would not be either. It is probably turned on in a file of this project that is not in git. Tell the user to install it for all projects with `opencode plugin add github:Burocracia-Cero/b0-conuco`, or to commit that file.") }
+        const known = new Set((await shared.active.get(spot).skill.list()).data.map((s) => s.id))
+        c.steps = c.steps.map((s) => ({ ...s, skills: s.skills ?? USUAL.filter((id) => known.has(id)) }))
+        for (const s of c.steps) for (const id of s.skills) {
+          const why = !known.has(id) ? "is not installed" : TALK.has(id) ? "needs a person, and nobody is there in a loop" : ""
+          if (why) { undo(); return no(`"${s.title}" asks for the skill ${id}, which ${why}.`) }
+        }
         const wrong = await prepare(c, dir, (x) => run(x, wt)); if (wrong) { undo(); return no(wrong) }
         const { bad, why } = await preflight(c, { run: checker(dir, (x) => run(x, wt)) })
         if (bad.length) { undo(); return no(`fix this and call again:\n- ${bad.join("\n- ")}`) }
@@ -226,6 +250,8 @@ export default {
         return { content: [`Loop ${id} is running in the background on branch ${c.branch}.`, ...notes, "Read why each check fails now. If one fails for another reason than the missing work, use /ralph stop and start again:", ...why.map((x) => `- ${x}`), "A message arrives here when it ends. Do not wait or check on it. Tell the user in one line what will count as done."].join("\n") }
       },
     }))
+
+    shared.active.set(fs.realpathSync(ctx.location.directory), ctx) // last: from here on, its limits work in this folder
 
     async function drive(c, loop, { dir, wt, parent, saved }) {
       const g = inside(dir)

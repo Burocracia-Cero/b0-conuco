@@ -166,7 +166,7 @@ All the steps. A program runs each check after you finish; your word does not co
 ${list(steps)}${check ? `\nRepo check, must keep passing: ${check}` : ""}
 
 Work on this step only: ${next.title}
-Its check: ${next.check}${next.brief ? `\nIts ticket. Read any file it names before you start:\n${next.brief}` : ""}
+Its check: ${next.check}${next.brief ? `\nIts ticket. Read any file it names before you start:\n${next.brief}` : ""}${next.skills?.length ? `\nLoad these skills before you start, and work as they say: ${next.skills.join(", ")}. Where one says to ask or wait for the user, decide from the ticket.` : ""}
 It failed with exit code ${failed.code}:
 ${tail(failed.out) || "(no output)"}
 ${notes.length ? `\nNotes from earlier rounds:\n${notes.slice(-3).join("\n")}\n` : ""}${rethink ? "\nTwo tries at this step failed and their uncommitted changes were dropped. Those tries probably share a wrong assumption. Write it down and test it before you change code.\n" : ""}

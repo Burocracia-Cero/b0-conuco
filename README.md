@@ -2,7 +2,7 @@
 
 Hand over a goal to your coding agent. Get back a branch that is proved, not a promise.
 
-Conuco is a plugin for [OpenCode](https://opencode.ai). It takes an idea to a pull request by itself, with the method of [Matt Pocock's skills](https://github.com/mattpocock/skills) and the autonomy of [pstack](https://github.com/cursor/plugins/tree/main/pstack). It asks what only you can answer, once, at the start.
+Conuco is a plugin for [OpenCode](https://opencode.ai). It takes an idea to a pull request by itself, driving [Matt Pocock's skills](https://github.com/mattpocock/skills) with the autonomy of [pstack](https://github.com/cursor/plugins/tree/main/pstack). Every skill also works alone. It asks what only you can answer, once, at the start.
 
 **Early version.** Tried on small test repos, mostly on Linux. Read the diff of a branch before you merge it.
 
@@ -19,7 +19,7 @@ You need OpenCode 2.6.7 or later with a model connected (the free ones run out q
 | | |
 |---|---|
 | Update | `opencode plugin update github:Burocracia-Cero/b0-conuco` |
-| Stay on one version | add `#v0.2.0` to the install line |
+| Stay on one version | add `#v0.3.0` to the install line |
 | Remove | `opencode plugin remove github:Burocracia-Cero/b0-conuco` |
 | Remove what it saved | `rm -rf ~/.local/state/conuco`, with no loop running |
 | Branches it made | `git branch --list 'ralph/*'`. They are your work, so nothing deletes them for you |
@@ -40,44 +40,50 @@ In a tiny repo this took 49 seconds, with Sonnet in the session and Haiku in the
 
 ## From an idea to a pull request
 
-`/conuco <goal>` picks where to start and goes on alone:
+`/conuco <goal>` drives the skills one after another, without stopping:
 
-| Stage | What happens |
-|---|---|
-| **Align** | Looks up the facts, decides what can be undone, and asks you the rest in one round, each with a recommended answer. "Yes to all" is enough |
-| **Spec** and **tickets** | Writes what was agreed, and splits it into thin pieces that can each be tried |
-| **Loop** | A fresh agent for each ticket. A program checks |
-| **Review** | Agents that did not write the code: is it what was asked, does it follow the repo's rules, can they break it |
-| **Ship** | Opens the pull request with the evidence and stays with it until it is green. You merge |
+| Stage | Skills | What happens |
+|---|---|---|
+| **Agree** | `grilling`, `domain-modeling` | Looks up the facts, decides what can be undone, and asks you the rest in one round, each with a recommended answer. "Yes to all" is enough |
+| **Spec** | `to-spec` | Writes what was agreed, and what it assumed |
+| **Tickets** | `to-tickets` | Thin pieces that can each be tried. Another agent attacks the plan |
+| **Build** | `tdd`, `ponytail`, or those of the ticket | A fresh agent for each ticket. A program checks |
+| **Review** | `code-review` | Agents that did not write the code try to break it |
+| **Ship** | `pr`, `humanizer` | Opens the pull request with the evidence and stays with it until it is green. You merge |
 
-A small goal skips to the work. If you say you are leaving, it does not ask: it takes its own recommendations and lists them as assumed.
+A small goal skips to the work. If you say you are leaving, it does not ask: it takes its own recommendations and lists them as assumed. It also starts from what you have: `/conuco go on from this spec`.
 
-You can also ask for one stage or another way of working, in your own words:
+## Or one skill at a time
+
+Every skill is also a command, with the text of its author, word for word. Used this way it **stops where the author wanted your opinion**:
 
 ```text
-/conuco grill me about this plan
-/conuco the export fails with accents          (a bug: first a command that fails, then the cause)
-/conuco the list takes four seconds            (measures before it changes anything)
-/conuco review this branch
-/conuco split docs/spec.md into tickets and build them
-/conuco show me three versions of the settings page
-/conuco find what makes this codebase hard to change
-/conuco triage the open issues
-/conuco I want to rebuild billing and do not know where to start   (a map of decisions)
+/grill-me            /to-spec             /to-tickets          /implement
+/diagnosing-bugs     /prototype           /code-review         /triage
+/wayfinder           /improve-codebase-architecture            /ponytail
 ```
 
-If you have Matt Pocock's skills installed, they keep working. Conuco does not use or replace them.
+Type `/` to see them all. `/ask-matt` tells you which one fits.
+
+| From | What comes with Conuco |
+|---|---|
+| [Matt Pocock](https://github.com/mattpocock/skills) | The 27 skills of his plugin: the method |
+| [ponytail](https://github.com/DietrichGebert/ponytail) | The smallest change that is complete |
+| [humanizer](https://github.com/blader/humanizer) | Prose that does not sound like a machine |
+
+**Do you have them already?** Yours win: Conuco uses your copy of each skill and your own commands. Nothing is written to your skills folder. The model sees the descriptions of 11 of Matt's skills in every session, as he set them; the others wait until they are called.
 
 ## Commands
 
 | | |
 |---|---|
-| `/conuco <goal>` | From an idea to a pull request, or any one stage of it |
+| `/conuco <goal>` | From an idea to a pull request, or from wherever you are |
+| `/to-spec`, `/code-review`... | One skill, with its own pauses |
 | `/ralph <goal>` | Works alone, in the background, until a program says it is done |
 | `/ralph status`, `/ralph stop` | No model involved |
 | `/catch-up` | What changed while you were away and what waits for you |
 
-Two more skills wait until they are needed: `verify-setup` teaches the agent to drive your app like a person, and `correct` turns a repeated mistake into a check and looks back at a session.
+Two more skills of Conuco wait until they are needed: `verify-setup` teaches the agent to drive your app like a person, and `correct` turns a repeated mistake into a check and looks back at a session.
 
 ## How the loop decides
 
@@ -138,6 +144,8 @@ A queue of tickets that runs at night in a sandbox, merging low-risk work by its
 
 ## Develop
 
-`npm test` runs the real OpenCode with a scripted model, in about half a minute. `bash test/install.sh` installs, uses and removes it in an empty home. Neither costs anything. Terms are in [GLOSSARY.md](GLOSSARY.md).
+`npm test` runs the real OpenCode with a scripted model, in about a minute. `bash test/install.sh` installs, uses and removes it in an empty home. Neither costs anything. Terms are in [GLOSSARY.md](GLOSSARY.md).
 
-Ideas and text come from Matt Pocock's skills, pstack, oh-my-claudecode and others: see [CREDITS.md](plugin/CREDITS.md). MIT license.
+`node scripts/vendor.mjs` brings the skills of other authors again, at the commit in `plugin/vendor/sources.json`.
+
+Ideas and text come from Matt Pocock's skills, pstack, ponytail, humanizer, super-board, oh-my-claudecode and others: see [CREDITS.md](plugin/CREDITS.md). MIT license.

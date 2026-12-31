@@ -1,6 +1,6 @@
 {
   "name": "b0-conuco",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "A harness for coding agents: hand over a goal, get back a branch that is proved. For OpenCode.",
   "type": "module",
   "exports": { ".": "./plugin/opencode/index.js" },

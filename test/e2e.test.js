@@ -12,7 +12,7 @@ const here = path.resolve(import.meta.dirname, "..")
 const skip = spawnSync("opencode", ["--version"]).status !== 0 && "opencode is not installed"
 const freePort = () => new Promise((ok) => { const s = net.createServer().listen(0, "127.0.0.1", () => { const { port } = s.address(); s.close(() => ok(port)) }) })
 
-async function world(t, answer, config = {}) {
+async function world(t, answer, config = {}, prepare = () => {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "conuco-e2e-")), repo = path.join(dir, "repo"), home = path.join(dir, "home")
   fs.mkdirSync(path.join(home, ".config/opencode"), { recursive: true }); fs.mkdirSync(repo)
   const git = (...a) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-C", repo, ...a], { encoding: "utf8" }).trim()
@@ -22,6 +22,7 @@ async function world(t, answer, config = {}) {
     update: "disable", model: "fake/m", plugins: [config.options ? { package: here, options: config.options } : here], ...{ ...config, options: undefined },
     providers: { fake: { name: "Fake", package: "@opencode/ai/providers/openai-compatible", settings: { baseURL: model.url, apiKey: "none" }, models: Object.fromEntries(["m", "strong"].map((n) => [n, { name: n, capabilities: { tools: true } }])) } },
   }))
+  prepare(home)
   const port = await freePort(), url = `http://127.0.0.1:${port}`, auth = { authorization: `Basic ${btoa("opencode:e2e")}`, "content-type": "application/json" }
   let logs = "", server
   const boot = () => {
@@ -36,7 +37,7 @@ async function world(t, answer, config = {}) {
   const s = await api("POST", "/session", { location: { directory: repo } })
   const messages = () => api("GET", `/session/${s.id}/context`)
   const until = async (what, f) => { for (let i = 0; i < 160; i++) { const x = await f(); if (x) return x; await new Promise((r) => setTimeout(r, 250)) } throw new Error(`never happened: ${what}\n${JSON.stringify((await messages()).slice(-3)).slice(0, 1500)}\n${logs.slice(-2500)}`) }
-  return { repo, home, git, seen, messages, until, command: (name, text) => api("POST", `/session/${s.id}/command`, { name, text }),
+  return { api, repo, home, git, seen, messages, until, command: (name, text) => api("POST", `/session/${s.id}/command`, { name, text }),
     restart: async () => { const gone = new Promise((r) => server.once("exit", r)); process.kill(-server.pid, "SIGKILL"); await gone; boot(); await ready() },
     ended: (n = 1) => until("the end message", async () => (await messages()).filter((m) => m.type === "synthetic" && /has ended/.test(m.text))[n - 1]?.text) }
 }
@@ -257,4 +258,46 @@ test("a hard case goes to the stronger model of its role, and only that one", { 
   const w = await world(t, (m) => { if (plans({ m })) return "The plan"; const n = m.filter((x) => x.role === "tool").length; return briefs[n] ? ["subagent", { agent: "architect", description: "plan", prompt: briefs[n] }] : "ok" }, { options: { architect: "fake/m", "architect-hard": "fake/strong" } })
   await w.command("conuco", "plan"); const got = await w.until("both plans", () => { const x = w.seen.filter(plans); return x.length >= 2 && x })
   for (const x of got) assert.equal(x.name, x.m.some((y) => y.text.includes("[hard]") && y.role === "user") ? "strong" : "m")
+})
+
+test("the skills of others are there one by one, and the user's own version wins", { skip, timeout: 60_000 }, async (t) => {
+  const w = await world(t, () => "ok", {}, (home) => { const d = path.join(home, ".agents/skills/to-spec"); fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(path.join(d, "SKILL.md"), "---\nname: to-spec\ndescription: mine\n---\nThe user's own\n") })
+  const all = await w.until("the skills", async () => { const x = new Map((await w.api("GET", `/skill?location%5Bdirectory%5D=${encodeURIComponent(w.repo)}`)).map((s) => [s.id, s])); return x.has("conuco") && x.has("to-spec") && x })
+  for (const id of ["grilling", "to-spec", "to-tickets", "tdd", "code-review", "wayfinder", "ponytail", "humanizer", "conuco"]) assert.ok(all.has(id), id)
+  assert.match(all.get("to-spec").content, /^The user's own/)
+  // As their authors marked them: the model sees some, the rest wait to be called by name.
+  for (const id of ["to-tickets", "wayfinder", "conuco", "ponytail", "humanizer"]) assert.equal(all.get(id).autoinvoke, false, id)
+  for (const id of ["grilling", "tdd", "code-review"]) assert.notEqual(all.get(id).autoinvoke, false, id)
+  assert.match(all.get("ponytail").description, /^Lazy senior dev mode: .*bloat\. Levels: lite, full \(default\), ultra\.$/, "a folded description is read whole")
+  assert.ok(fs.existsSync(path.join(path.dirname(all.get("tdd").path), "tests.md")), "its other files are next to it")
+  // By hand, one command each, with the user's version and without the autopilot.
+  await w.command("to-spec", "the login"); const x = await w.until("the request", () => w.seen[0]), text = x.m.map((y) => y.text).join("\n")
+  assert.match(text, /The user's own/); assert.match(text, /the login/); assert.doesNotMatch(text, /Conuco way/)
+})
+
+test("a loop loads the skills of its step, and none that needs a person", { skip, timeout: 90_000 }, async (t) => {
+  const step = { title: "a.txt says hello", check: "grep -qx hello a.txt" }, tries = [["nope"], ["grilling"], undefined], said = [], got = []
+  const w = await world(t, (m) => {
+    const n = m.filter((x) => x.role === "tool").length, last = m.findLast((x) => x.role === "tool")?.text
+    if (role(m) === "front") { if (n) said[n - 1] = last; return n < tries.length ? start({ steps: [{ ...step, skills: tries[n] }] }) : "ok" }
+    if (role(m) === "reviewer") return '{"blocking":[]}'
+    if (n) got[n - 1] = last
+    return [["skill", { id: "ponytail" }], ["skill", { id: "grilling" }], ["shell", { command: "echo hello > a.txt" }]][n] ?? "Wrote hello"
+  })
+  await w.command("ralph", "make a.txt say hello"); assert.match(await w.ended(), /Status: done/)
+  assert.match(said[0], /Refused: .*nope, which is not installed/); assert.match(said[1], /Refused: .*grilling, which needs a person/)
+  const text = w.seen.find((x) => role(x.m) === "worker").m.map((x) => x.text).join("\n")
+  assert.match(text, /Load these skills before you start, and work as they say: tdd, ponytail\./)
+  assert.match(got[0], /You are a lazy senior developer/); assert.match(got[1], /needs a person/)
+})
+
+test("if the loop's copy would not have Conuco and its limits, nothing starts", { skip, timeout: 60_000 }, async (t) => {
+  let answer = ""
+  const w = await world(t, (m) => { if (role(m) !== "front") return "x"; if (did(m)) { answer = m.findLast((x) => x.role === "tool").text; return "ok" } return start() }, { plugins: [] },
+    (home) => { const d = path.join(home, "../repo/.opencode"); fs.mkdirSync(d); fs.writeFileSync(path.join(d, "opencode.json"), JSON.stringify({ plugins: [here] })) })
+  await w.command("ralph", "anything"); await w.until("the refusal", () => answer)
+  assert.match(answer, /Refused: Conuco is not active in the loop's copy/)
+  assert.equal(w.git("branch", "--list", "ralph/*"), ""); assert.equal(w.git("worktree", "list").split("\n").length, 1)
+  w.git("add", ".opencode"); w.git("commit", "-qm", "Share the config"); answer = ""
+  await w.command("ralph", "again"); await w.until("the start", () => answer)
 })
